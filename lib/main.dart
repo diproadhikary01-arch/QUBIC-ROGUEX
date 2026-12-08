@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
 import 'login.dart';
 import 'profile.dart';
+import 'update.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -48,6 +49,14 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   int i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => checkForUpdate(context));
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [const Inbox(), const ChatView('squad_room'), const Profile()];
