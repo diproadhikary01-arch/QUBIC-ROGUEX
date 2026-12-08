@@ -1,0 +1,47 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Android folder banano
+        run: |
+          flutter create --org com.qubic --project-name roguex --platforms android tmp_app
+          cp -r tmp_app/android android
+          rm -rf tmp_app
+          sed -i 's/android:label="[^"]*"/android:label="QUBIC ROGUEX"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/flutter.minSdkVersion/23/' android/app/build.gradle*
+      - name: Firebase config banano
+        run: |
+          python3 - <<'EOF'
+          import json
+          d = json.load(open('google-services.json'))
+          c = d['client'][0]
+          p = d['project_info']
+          out = "import 'package:firebase_core/firebase_core.dart';\n"
+          out += "const firebaseOptions = FirebaseOptions(\n"
+          out += "  apiKey: '" + c['api_key'][0]['current_key'] + "',\n"
+          out += "  appId: '" + c['client_info']['mobilesdk_app_id'] + "',\n"
+          out += "  messagingSenderId: '" + p['project_number'] + "',\n"
+          out += "  projectId: '" + p['project_id'] + "',\n"
+          out += "  storageBucket: '" + p.get('storage_bucket', '') + "',\n"
+          out += ");\n"
+          open('lib/firebase_options.dart', 'w').write(out)
+          EOF
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QUBIC-ROGUEX-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
