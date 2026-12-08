@@ -87,16 +87,10 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: Column(children: [
-            ClipRect(
-              child: Align(
-                alignment: const Alignment(0, -0.62),
-                heightFactor: 0.34,
-                child: Image.asset('assets/logo.png',
-                    width: 300,
-                    errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.shield, size: 120, color: blue)),
-              ),
-            ),
+            Image.asset('assets/icon.png',
+                height: 180,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.shield, size: 120, color: blue)),
             const SizedBox(height: 12),
             RichText(
               text: const TextSpan(
