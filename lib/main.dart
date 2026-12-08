@@ -7,6 +7,7 @@ import 'firebase_options.dart';
 import 'login.dart';
 import 'profile.dart';
 import 'update.dart';
+import 'user_profile.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -224,7 +225,13 @@ class Inbox extends StatelessWidget {
                       ],
                     ),
                     child: Row(children: [
-                      avatar(u, n),
+                      GestureDetector(
+                        onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => UserProfile(d.id))),
+                        child: avatar(u, n),
+                      ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -267,7 +274,15 @@ class PrivateChat extends StatelessWidget {
         backgroundColor: const Color(0xFF06182E),
         titleSpacing: 0,
         title: Row(children: [
-          avatar(user, name, r: 18),
+          GestureDetector(
+            onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => UserProfile(chatId
+                        .split('_')
+                        .firstWhere((x) => x != auth.currentUser!.uid)))),
+            child: avatar(user, name, r: 18),
+          ),
           const SizedBox(width: 10),
           Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
         ]),
@@ -356,11 +371,18 @@ class _ChatViewState extends State<ChatView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (!mine)
-                            Text(m['name'] ?? '',
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    color: kBlue,
-                                    fontWeight: FontWeight.bold)),
+                            GestureDetector(
+                              onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          UserProfile(m['uid'].toString()))),
+                              child: Text(m['name'] ?? '',
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: kBlue,
+                                      fontWeight: FontWeight.bold)),
+                            ),
                           Text(m['text'] ?? '',
                               style: const TextStyle(fontSize: 15)),
                         ]),
