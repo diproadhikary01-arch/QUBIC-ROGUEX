@@ -117,7 +117,9 @@ class _LoginPageState extends State<LoginPage> {
             ),
             TextButton(
                 onPressed: () => setState(() => reg = !reg),
-                child: Text(reg ? 'Account ache? Login' : 'Notun account banao')),
+                child: Text(reg
+                    ? 'Already have an account? Login'
+                    : 'Create new account')),
           ]),
         ),
       ),
@@ -164,7 +166,8 @@ class Inbox extends StatelessWidget {
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
         final docs = s.data!.docs.where((d) => d.id != me).toList();
         if (docs.isEmpty) {
-          return const Center(child: Text('Ekhono kew nai. Squad ke register korte bolo.'));
+          return const Center(
+              child: Text('No players yet. Ask your squad to register.'));
         }
         return ListView(
           children: docs.map((d) {
