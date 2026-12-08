@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "523979454525",
+    "project_id": "qubic-roguex",
+    "storage_bucket": "qubic-roguex.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:523979454525:android:ac8dd145cc6fcc3e725254",
+        "android_client_info": {
+          "package_name": "com.qubic.roguex"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAOx0RRCOZj1PKy-zs_TNsA9mUbnxT6hqQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
