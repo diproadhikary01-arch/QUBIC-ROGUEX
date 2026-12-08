@@ -3,11 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'firebase_options.dart';
 import 'login.dart';
 import 'profile.dart';
 import 'update.dart';
 import 'user_profile.dart';
+import 'upload.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -292,6 +296,21 @@ class PrivateChat extends StatelessWidget {
   }
 }
 
+class ImageViewer extends StatelessWidget {
+  final String url;
+  const ImageViewer(this.url, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.transparent),
+      body: Center(
+        child: InteractiveViewer(child: Image.network(url)),
+      ),
+    );
+  }
+}
+
 class ChatView extends StatefulWidget {
   final String chatId;
   const ChatView(this.chatId, {super.key});
@@ -301,18 +320,145 @@ class ChatView extends StatefulWidget {
 
 class _ChatViewState extends State<ChatView> {
   final ctrl = TextEditingController();
+  bool uploading = false;
+
+  void sendMsg(
+      {String text = '',
+      String type = 'text',
+      String url = '',
+      String fileName = ''}) {
+    final u = auth.currentUser!;
+    db.collection('chats').doc(widget.chatId).collection('messages').add({
+      'text': text,
+      'type': type,
+      'url': url,
+      'fileName': fileName,
+      'uid': u.uid,
+      'name': u.displayName ?? 'Player',
+      'time': FieldValue.serverTimestamp(),
+    });
+  }
 
   void send() {
     final t = ctrl.text.trim();
     if (t.isEmpty) return;
     ctrl.clear();
-    final u = auth.currentUser!;
-    db.collection('chats').doc(widget.chatId).collection('messages').add({
-      'text': t,
-      'uid': u.uid,
-      'name': u.displayName ?? 'Player',
-      'time': FieldValue.serverTimestamp(),
-    });
+    sendMsg(text: t);
+  }
+
+  Future<void> attach(String kind) async {
+    String? path;
+    String? name;
+    try {
+      if (kind == 'image' || kind == 'camera') {
+        final x = await ImagePicker().pickImage(
+            source: kind == 'camera' ? ImageSource.camera : ImageSource.gallery,
+            imageQuality: 80,
+            maxWidth: 1600);
+        path = x?.path;
+        name = x?.name;
+      } else if (kind == 'video') {
+        final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
+        path = x?.path;
+        name = x?.name;
+      } else {
+        final r = await FilePicker.platform.pickFiles();
+        path = r?.files.single.path;
+        name = r?.files.single.name;
+      }
+      if (path == null) return;
+      setState(() => uploading = true);
+      final url = await uploadFile(path, name ?? 'file');
+      sendMsg(
+          type: kind == 'camera' ? 'image' : kind,
+          url: url,
+          fileName: name ?? 'file');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Could not send: $e')));
+      }
+    }
+    if (mounted) setState(() => uploading = false);
+  }
+
+  void attachMenu() {
+    Widget item(IconData icon, String label, String kind) => ListTile(
+          leading: Icon(icon, color: kBlue),
+          title: Text(label),
+          onTap: () {
+            Navigator.pop(context);
+            attach(kind);
+          },
+        );
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: kCard,
+      builder: (_) => SafeArea(
+        child: Wrap(children: [
+          item(Icons.photo, 'Photo', 'image'),
+          item(Icons.photo_camera, 'Camera', 'camera'),
+          item(Icons.videocam, 'Video', 'video'),
+          item(Icons.insert_drive_file, 'File', 'file'),
+        ]),
+      ),
+    );
+  }
+
+  void open(String url) {
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  Widget content(Map<String, dynamic> m) {
+    final type = (m['type'] ?? 'text').toString();
+    final url = (m['url'] ?? '').toString();
+    final text = (m['text'] ?? '').toString();
+    final fileName = (m['fileName'] ?? '').toString();
+    final children = <Widget>[];
+    if (type == 'image' && url.isNotEmpty) {
+      children.add(GestureDetector(
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => ImageViewer(url))),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(url,
+              width: 220,
+              fit: BoxFit.cover,
+              loadingBuilder: (c, w, p) => p == null
+                  ? w
+                  : const SizedBox(
+                      width: 220,
+                      height: 140,
+                      child: Center(child: CircularProgressIndicator()))),
+        ),
+      ));
+    } else if ((type == 'video' || type == 'file') && url.isNotEmpty) {
+      children.add(GestureDetector(
+        onTap: () => open(url),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+              color: Colors.black26, borderRadius: BorderRadius.circular(12)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(type == 'video' ? Icons.play_circle_fill : Icons.description,
+                size: 34, color: Colors.white),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                  fileName.isEmpty
+                      ? (type == 'video' ? 'Video' : 'File')
+                      : fileName,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      ));
+    }
+    if (text.isNotEmpty) {
+      children.add(Text(text, style: const TextStyle(fontSize: 15)));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
   @override
@@ -383,8 +529,7 @@ class _ChatViewState extends State<ChatView> {
                                       color: kBlue,
                                       fontWeight: FontWeight.bold)),
                             ),
-                          Text(m['text'] ?? '',
-                              style: const TextStyle(fontSize: 15)),
+                          content(m),
                         ]),
                   ),
                 );
@@ -393,6 +538,18 @@ class _ChatViewState extends State<ChatView> {
           },
         ),
       ),
+      if (uploading)
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14),
+          child: Row(children: [
+            SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2)),
+            SizedBox(width: 10),
+            Text('Uploading...', style: TextStyle(color: Colors.white60)),
+          ]),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
         child: Row(children: [
@@ -406,11 +563,15 @@ class _ChatViewState extends State<ChatView> {
               child: TextField(
                 controller: ctrl,
                 onSubmitted: (_) => send(),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'Message...',
                   border: InputBorder.none,
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 18, vertical: 14),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.attach_file, color: kBlue),
+                    onPressed: uploading ? null : attachMenu,
+                  ),
                 ),
               ),
             ),
