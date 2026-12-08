@@ -15,14 +15,29 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Android folder banano
+      - name: Create Android project
         run: |
           flutter create --org com.qubic --project-name roguex --platforms android tmp_app
           cp -r tmp_app/android android
           rm -rf tmp_app
           sed -i 's/android:label="[^"]*"/android:label="QUBIC ROGUEX"/' android/app/src/main/AndroidManifest.xml
           sed -i 's/flutter.minSdkVersion/23/' android/app/build.gradle*
-      - name: Firebase config banano
+      - name: Generate app icon
+        run: |
+          pip install pillow --break-system-packages || pip install pillow
+          python3 - <<'EOF'
+          from PIL import Image
+          im = Image.open('assets/icon.png').convert('RGB')
+          w, h = im.size
+          s = int(w * 0.8)
+          cx, cy = w // 2, int(h * 0.52)
+          icon = im.crop((cx - s // 2, cy - s // 2, cx + s // 2, cy + s // 2))
+          sizes = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+          for k, v in sizes.items():
+              icon.resize((v, v), Image.LANCZOS).save(
+                  'android/app/src/main/res/mipmap-' + k + '/ic_launcher.png')
+          EOF
+      - name: Generate Firebase config
         run: |
           python3 - <<'EOF'
           import json
