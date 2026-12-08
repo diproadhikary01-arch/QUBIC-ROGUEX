@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
+import 'update.dart';
 
 const _blue = Color(0xFF1E90FF);
 final _fa = FirebaseAuth.instance;
@@ -242,6 +243,10 @@ class Profile extends StatelessWidget {
                 'Get help whenever you need', () {
               info(context, 'Help & Support',
                   'Contact your squad admin for any help.');
+            }),
+            tile(Icons.system_update, 'Check for Updates',
+                'Make sure you have the latest version', () {
+              checkForUpdate(context, manual: true);
             }),
             tile(Icons.info_outline, 'About QUBIC ROGUEX',
                 'Know more about our team', () {
