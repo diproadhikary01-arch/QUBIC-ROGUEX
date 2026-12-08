@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
+import 'login.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -22,7 +23,7 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
-        colorSchemeSeed: const Color(0xFF00E676),
+        colorSchemeSeed: const Color(0xFF1E90FF),
         useMaterial3: true,
       ),
       home: StreamBuilder<User?>(
@@ -31,97 +32,8 @@ class App extends StatelessWidget {
           if (s.connectionState == ConnectionState.waiting) {
             return const Scaffold(body: Center(child: CircularProgressIndicator()));
           }
-          return s.data == null ? const LoginPage() : const Home();
+          return s.data == null ? const LoginScreen() : const Home();
         },
-      ),
-    );
-  }
-}
-
-class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
-  @override
-  State<LoginPage> createState() => _LoginPageState();
-}
-
-class _LoginPageState extends State<LoginPage> {
-  final email = TextEditingController();
-  final pass = TextEditingController();
-  final name = TextEditingController();
-  bool reg = false, busy = false;
-
-  Future<void> go() async {
-    setState(() => busy = true);
-    try {
-      if (reg) {
-        final c = await auth.createUserWithEmailAndPassword(
-            email: email.text.trim(), password: pass.text);
-        await c.user!.updateDisplayName(name.text.trim());
-        await db.collection('users').doc(c.user!.uid).set({
-          'name': name.text.trim(),
-          'email': email.text.trim(),
-          'ffUid': '',
-          'rank': '',
-          'role': '',
-        });
-      } else {
-        await auth.signInWithEmailAndPassword(
-            email: email.text.trim(), password: pass.text);
-      }
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message ?? e.code)));
-      }
-    }
-    if (mounted) setState(() => busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(children: [
-            const Text('QUBIC ROGUEX',
-                style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF00E676))),
-            const SizedBox(height: 24),
-            if (reg)
-              TextField(
-                  controller: name,
-                  decoration: const InputDecoration(
-                      labelText: 'Game name', border: OutlineInputBorder())),
-            if (reg) const SizedBox(height: 12),
-            TextField(
-                controller: email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                    labelText: 'Email', border: OutlineInputBorder())),
-            const SizedBox(height: 12),
-            TextField(
-                controller: pass,
-                obscureText: true,
-                decoration: const InputDecoration(
-                    labelText: 'Password (min 6)',
-                    border: OutlineInputBorder())),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                  onPressed: busy ? null : go,
-                  child: Text(reg ? 'Register' : 'Login')),
-            ),
-            TextButton(
-                onPressed: () => setState(() => reg = !reg),
-                child: Text(reg
-                    ? 'Already have an account? Login'
-                    : 'Create new account')),
-          ]),
-        ),
       ),
     );
   }
@@ -260,7 +172,7 @@ class _ChatViewState extends State<ChatView> {
                             Text(m['name'] ?? '',
                                 style: const TextStyle(
                                     fontSize: 11,
-                                    color: Color(0xFF00E676),
+                                    color: Color(0xFF1E90FF),
                                     fontWeight: FontWeight.bold)),
                           Text(m['text'] ?? ''),
                         ]),
