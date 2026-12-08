@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,6 +17,11 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Keep signing key between builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
       - name: Create Android project
         run: |
           flutter create --org com.qubic --project-name roguex --platforms android tmp_app
@@ -55,8 +62,15 @@ jobs:
           open('lib/firebase_options.dart', 'w').write(out)
           EOF
       - run: flutter pub get
-      - run: flutter build apk --release
+      - run: flutter build apk --release --build-number=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: QUBIC-ROGUEX-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: QUBIC ROGUEX build ${{ github.run_number }}
+          body: A new version of QUBIC ROGUEX is available.
+          files: build/app/outputs/flutter-apk/app-release.apk
