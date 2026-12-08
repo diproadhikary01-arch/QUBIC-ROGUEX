@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,6 +10,10 @@ import 'update.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
+
+const kBlue = Color(0xFF1E90FF);
+const kBg = Color(0xFF050A14);
+const kCard = Color(0xFF0A1220);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,14 +30,16 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
-        colorSchemeSeed: const Color(0xFF1E90FF),
+        colorSchemeSeed: kBlue,
+        scaffoldBackgroundColor: kBg,
         useMaterial3: true,
       ),
       home: StreamBuilder<User?>(
         stream: auth.authStateChanges(),
         builder: (c, s) {
           if (s.connectionState == ConnectionState.waiting) {
-            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            return const Scaffold(
+                body: Center(child: CircularProgressIndicator()));
           }
           return s.data == null ? const LoginScreen() : const Home();
         },
@@ -59,21 +66,114 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const Inbox(), const ChatView('squad_room'), const Profile()];
-    final titles = ['Inbox', 'Squad Room', 'Profile'];
+    final pages = [
+      const Inbox(),
+      const SquadRoom(),
+      const Profile(),
+    ];
     return Scaffold(
-      appBar: AppBar(title: Text('QUBIC ROGUEX • ${titles[i]}')),
-      body: pages[i],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: i,
-        onDestinationSelected: (v) => setState(() => i = v),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.chat), label: 'Inbox'),
-          NavigationDestination(icon: Icon(Icons.groups), label: 'Squad'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
-        ],
+      backgroundColor: kBg,
+      body: SafeArea(bottom: false, child: pages[i]),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: kBlue.withOpacity(0.4))),
+        ),
+        child: NavigationBar(
+          backgroundColor: const Color(0xFF070D18),
+          indicatorColor: kBlue.withOpacity(0.25),
+          selectedIndex: i,
+          onDestinationSelected: (v) => setState(() => i = v),
+          destinations: const [
+            NavigationDestination(
+                icon: Icon(Icons.chat_bubble_outline),
+                selectedIcon: Icon(Icons.chat_bubble, color: kBlue),
+                label: 'Inbox'),
+            NavigationDestination(
+                icon: Icon(Icons.groups_outlined),
+                selectedIcon: Icon(Icons.groups, color: kBlue),
+                label: 'Squad'),
+            NavigationDestination(
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person, color: kBlue),
+                label: 'Profile'),
+          ],
+        ),
       ),
     );
+  }
+}
+
+class Header extends StatelessWidget {
+  final String title;
+  final String sub;
+  final bool logo;
+  const Header(this.title, this.sub, {this.logo = false, super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [Color(0xFF06182E), kBg],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter),
+        border: Border(bottom: BorderSide(color: kBlue.withOpacity(0.25))),
+      ),
+      child: Row(children: [
+        if (logo)
+          Container(
+            width: 46,
+            height: 46,
+            margin: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black,
+              border: Border.all(color: kBlue, width: 2),
+              boxShadow: [BoxShadow(color: kBlue.withOpacity(0.5), blurRadius: 10)],
+            ),
+            child: ClipOval(child: Image.asset('assets/icon.png')),
+          ),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.w800)),
+            Text(sub,
+                style: const TextStyle(color: Colors.white54, fontSize: 13)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+Widget avatar(Map<String, dynamic> u, String n, {double r = 24}) {
+  final photo = (u['photo'] ?? '').toString();
+  return Container(
+    padding: const EdgeInsets.all(2),
+    decoration: BoxDecoration(
+        shape: BoxShape.circle, border: Border.all(color: kBlue, width: 1.5)),
+    child: CircleAvatar(
+      radius: r,
+      backgroundColor: const Color(0xFF0F1E36),
+      backgroundImage: photo.isEmpty ? null : MemoryImage(base64Decode(photo)),
+      child: photo.isEmpty
+          ? Text(n.isEmpty ? '?' : n[0].toUpperCase(),
+              style: const TextStyle(fontWeight: FontWeight.bold))
+          : null,
+    ),
+  );
+}
+
+class SquadRoom extends StatelessWidget {
+  const SquadRoom({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: const [
+      Header('Squad Room', 'Everyone in one place', logo: true),
+      Expanded(child: ChatView('squad_room')),
+    ]);
   }
 }
 
@@ -82,36 +182,97 @@ class Inbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final me = auth.currentUser!.uid;
-    return StreamBuilder<QuerySnapshot>(
-      stream: db.collection('users').snapshots(),
-      builder: (c, s) {
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        final docs = s.data!.docs.where((d) => d.id != me).toList();
-        if (docs.isEmpty) {
-          return const Center(
-              child: Text('No players yet. Ask your squad to register.'));
-        }
-        return ListView(
-          children: docs.map((d) {
-            final u = d.data() as Map<String, dynamic>;
-            final n = (u['name'] ?? '?').toString();
-            return ListTile(
-              leading: CircleAvatar(child: Text(n.isEmpty ? '?' : n[0].toUpperCase())),
-              title: Text(n),
-              subtitle: Text('${u['rank'] ?? ''} ${u['role'] ?? ''}'.trim()),
-              onTap: () {
-                final ids = [me, d.id]..sort();
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => Scaffold(
-                            appBar: AppBar(title: Text(n)),
-                            body: ChatView(ids.join('_')))));
-              },
+    return Column(children: [
+      const Header('Inbox', 'Message your squadmates'),
+      Expanded(
+        child: StreamBuilder<QuerySnapshot>(
+          stream: db.collection('users').snapshots(),
+          builder: (c, s) {
+            if (!s.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final docs = s.data!.docs.where((d) => d.id != me).toList();
+            if (docs.isEmpty) {
+              return const Center(
+                  child: Text('No players yet. Ask your squad to register.',
+                      style: TextStyle(color: Colors.white60)));
+            }
+            return ListView(
+              padding: const EdgeInsets.all(14),
+              children: docs.map((d) {
+                final u = d.data() as Map<String, dynamic>;
+                final n = (u['name'] ?? '?').toString();
+                final sub = '${u['rank'] ?? ''} ${u['role'] ?? ''}'.trim();
+                return GestureDetector(
+                  onTap: () {
+                    final ids = [me, d.id]..sort();
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => PrivateChat(
+                                chatId: ids.join('_'), user: u, name: n)));
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: kCard,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: kBlue.withOpacity(0.6)),
+                      boxShadow: [
+                        BoxShadow(color: kBlue.withOpacity(0.15), blurRadius: 10)
+                      ],
+                    ),
+                    child: Row(children: [
+                      avatar(u, n),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(n,
+                                  style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold)),
+                              if (sub.isNotEmpty)
+                                Text(sub,
+                                    style: const TextStyle(
+                                        color: Colors.white54)),
+                            ]),
+                      ),
+                      const Icon(Icons.chevron_right, color: kBlue),
+                    ]),
+                  ),
+                );
+              }).toList(),
             );
-          }).toList(),
-        );
-      },
+          },
+        ),
+      ),
+    ]);
+  }
+}
+
+class PrivateChat extends StatelessWidget {
+  final String chatId;
+  final Map<String, dynamic> user;
+  final String name;
+  const PrivateChat(
+      {required this.chatId, required this.user, required this.name, super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: kBg,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF06182E),
+        titleSpacing: 0,
+        title: Row(children: [
+          avatar(user, name, r: 18),
+          const SizedBox(width: 10),
+          Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+        ]),
+      ),
+      body: SafeArea(child: ChatView(chatId)),
     );
   }
 }
@@ -153,27 +314,43 @@ class _ChatViewState extends State<ChatView> {
               .limit(100)
               .snapshots(),
           builder: (c, s) {
-            if (!s.hasData) return const Center(child: CircularProgressIndicator());
+            if (!s.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
             final docs = s.data!.docs;
+            if (docs.isEmpty) {
+              return const Center(
+                  child: Text('No messages yet. Say hi!',
+                      style: TextStyle(color: Colors.white54)));
+            }
             return ListView.builder(
               reverse: true,
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(10),
               itemCount: docs.length,
               itemBuilder: (c, i) {
                 final m = docs[i].data() as Map<String, dynamic>;
                 final mine = m['uid'] == me;
                 return Align(
-                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  alignment:
+                      mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 3),
-                    padding: const EdgeInsets.all(10),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     constraints: BoxConstraints(
                         maxWidth: MediaQuery.of(context).size.width * 0.75),
                     decoration: BoxDecoration(
-                      color: mine
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Colors.grey.shade800,
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: mine
+                          ? const LinearGradient(
+                              colors: [Color(0xFF0A84FF), Color(0xFF0050E6)])
+                          : null,
+                      color: mine ? null : const Color(0xFF131C2E),
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(18),
+                        topRight: const Radius.circular(18),
+                        bottomLeft: Radius.circular(mine ? 18 : 4),
+                        bottomRight: Radius.circular(mine ? 4 : 18),
+                      ),
                     ),
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,9 +359,10 @@ class _ChatViewState extends State<ChatView> {
                             Text(m['name'] ?? '',
                                 style: const TextStyle(
                                     fontSize: 11,
-                                    color: Color(0xFF1E90FF),
+                                    color: kBlue,
                                     fontWeight: FontWeight.bold)),
-                          Text(m['text'] ?? ''),
+                          Text(m['text'] ?? '',
+                              style: const TextStyle(fontSize: 15)),
                         ]),
                   ),
                 );
@@ -193,19 +371,46 @@ class _ChatViewState extends State<ChatView> {
           },
         ),
       ),
-      SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(children: [
-            Expanded(
-                child: TextField(
-                    controller: ctrl,
-                    onSubmitted: (_) => send(),
-                    decoration: const InputDecoration(
-                        hintText: 'Message...', border: OutlineInputBorder()))),
-            IconButton(onPressed: send, icon: const Icon(Icons.send)),
-          ]),
-        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+        child: Row(children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: kCard,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: kBlue.withOpacity(0.6)),
+              ),
+              child: TextField(
+                controller: ctrl,
+                onSubmitted: (_) => send(),
+                decoration: const InputDecoration(
+                  hintText: 'Message...',
+                  border: InputBorder.none,
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: send,
+            child: Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                    colors: [Color(0xFF00A2FF), Color(0xFF0050E6)]),
+                boxShadow: [
+                  BoxShadow(color: kBlue.withOpacity(0.5), blurRadius: 12)
+                ],
+              ),
+              child: const Icon(Icons.send, color: Colors.white),
+            ),
+          ),
+        ]),
       ),
     ]);
   }
