@@ -7,16 +7,29 @@ import 'package:url_launcher/url_launcher.dart';
 const _api =
     'https://api.github.com/repos/diproadhikary01-arch/QUBIC-ROGUEX/releases/latest';
 
-Future<void> checkForUpdate(BuildContext context) async {
+void _msg(BuildContext context, String text) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+}
+
+Future<void> checkForUpdate(BuildContext context, {bool manual = false}) async {
   try {
     final info = await PackageInfo.fromPlatform();
     final current = int.tryParse(info.buildNumber) ?? 0;
     final res = await http.get(Uri.parse(_api));
-    if (res.statusCode != 200) return;
+    if (res.statusCode != 200) {
+      if (manual) _msg(context, 'No release found (code ${res.statusCode})');
+      return;
+    }
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final tag = (data['tag_name'] ?? '').toString();
     final latest = int.tryParse(tag.replaceAll('build-', '')) ?? 0;
-    if (latest <= current) return;
+    if (latest <= current) {
+      if (manual) {
+        _msg(context, 'You are on the latest version (build $current)');
+      }
+      return;
+    }
     final assets = (data['assets'] as List?) ?? [];
     final url = assets.isNotEmpty
         ? assets[0]['browser_download_url'].toString()
@@ -26,8 +39,8 @@ Future<void> checkForUpdate(BuildContext context) async {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Update available'),
-        content: const Text(
-            'A new version of QUBIC ROGUEX is ready. Update now to get the latest features.'),
+        content: Text(
+            'Build $latest is ready. You are on build $current. Update now to get the latest features.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
@@ -42,5 +55,7 @@ Future<void> checkForUpdate(BuildContext context) async {
         ],
       ),
     );
-  } catch (_) {}
+  } catch (e) {
+    if (manual) _msg(context, 'Update check failed: $e');
+  }
 }
