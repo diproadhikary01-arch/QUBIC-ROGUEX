@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
 import 'login.dart';
+import 'profile.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -197,85 +198,6 @@ class _ChatViewState extends State<ChatView> {
           ]),
         ),
       ),
-    ]);
-  }
-}
-
-class Profile extends StatefulWidget {
-  const Profile({super.key});
-  @override
-  State<Profile> createState() => _ProfileState();
-}
-
-class _ProfileState extends State<Profile> {
-  final uid = TextEditingController();
-  String? rank, role;
-  final ranks = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Heroic', 'Grandmaster'];
-  final roles = ['Rusher', 'Sniper', 'Support', 'IGL', 'Leader'];
-
-  @override
-  void initState() {
-    super.initState();
-    db.collection('users').doc(auth.currentUser!.uid).get().then((d) {
-      final u = d.data();
-      if (u == null || !mounted) return;
-      setState(() {
-        uid.text = (u['ffUid'] ?? '').toString();
-        rank = ranks.contains(u['rank']) ? u['rank'] : null;
-        role = roles.contains(u['role']) ? u['role'] : null;
-      });
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final u = auth.currentUser!;
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Center(
-          child: CircleAvatar(
-              radius: 40,
-              child: Text((u.displayName ?? '?')[0].toUpperCase(),
-                  style: const TextStyle(fontSize: 32)))),
-      const SizedBox(height: 8),
-      Center(
-          child: Text(u.displayName ?? '',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
-      Center(child: Text(u.email ?? '')),
-      const SizedBox(height: 20),
-      TextField(
-          controller: uid,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-              labelText: 'Free Fire UID', border: OutlineInputBorder())),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-          value: rank,
-          decoration: const InputDecoration(labelText: 'Rank', border: OutlineInputBorder()),
-          items: ranks.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-          onChanged: (v) => setState(() => rank = v)),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-          value: role,
-          decoration: const InputDecoration(labelText: 'Squad role', border: OutlineInputBorder()),
-          items: roles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-          onChanged: (v) => setState(() => role = v)),
-      const SizedBox(height: 16),
-      FilledButton(
-          onPressed: () async {
-            await db.collection('users').doc(u.uid).set({
-              'name': u.displayName ?? '',
-              'email': u.email ?? '',
-              'ffUid': uid.text.trim(),
-              'rank': rank ?? '',
-              'role': role ?? '',
-            }, SetOptions(merge: true));
-            if (context.mounted) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('Saved!')));
-            }
-          },
-          child: const Text('Save')),
-      OutlinedButton(onPressed: () => auth.signOut(), child: const Text('Logout')),
     ]);
   }
 }
