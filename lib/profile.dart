@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
 
 const _blue = Color(0xFF1E90FF);
 final _fa = FirebaseAuth.instance;
@@ -29,6 +31,24 @@ class Profile extends StatelessWidget {
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
+
+  Future<void> pickPhoto(BuildContext context) async {
+    final x = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 300,
+        maxHeight: 300,
+        imageQuality: 70);
+    if (x == null) return;
+    final bytes = await x.readAsBytes();
+    await _fs
+        .collection('users')
+        .doc(_fa.currentUser!.uid)
+        .set({'photo': base64Encode(bytes)}, SetOptions(merge: true));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Photo updated')));
+    }
+  }
 
   Widget tile(IconData icon, String title, String sub, VoidCallback onTap,
       {Color color = _blue}) {
@@ -81,6 +101,7 @@ class Profile extends StatelessWidget {
         final d = s.data?.data() ?? {};
         final name = (d['name'] ?? u.displayName ?? 'Player').toString();
         final handle = (d['handle'] ?? '').toString();
+        final photo = (d['photo'] ?? '').toString();
         final role = (d['role'] ?? '').toString();
         final code = 'QRX${u.uid.substring(0, 4).toUpperCase()}';
         final j = u.metadata.creationTime;
@@ -113,16 +134,25 @@ class Profile extends StatelessWidget {
                     ],
                   ),
                   child: ClipOval(
-                    child: Image.asset('assets/icon.png', fit: BoxFit.cover),
+                    child: photo.isEmpty
+                        ? Image.asset('assets/icon.png', fit: BoxFit.cover)
+                        : Image.memory(base64Decode(photo),
+                            fit: BoxFit.cover,
+                            width: 130,
+                            height: 130,
+                            gaplessPlayback: true),
                   ),
                 ),
-                const Positioned(
+                Positioned(
                   right: 4,
                   bottom: 4,
-                  child: CircleAvatar(
-                    radius: 20,
-                    backgroundColor: _blue,
-                    child: Icon(Icons.camera_alt, color: Colors.white),
+                  child: GestureDetector(
+                    onTap: () => pickPhoto(context),
+                    child: const CircleAvatar(
+                      radius: 20,
+                      backgroundColor: _blue,
+                      child: Icon(Icons.camera_alt, color: Colors.white),
+                    ),
                   ),
                 ),
               ]),
