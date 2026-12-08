@@ -4,7 +4,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'firebase_options.dart';
 import 'login.dart';
@@ -361,10 +360,6 @@ class _ChatViewState extends State<ChatView> {
         final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
         path = x?.path;
         name = x?.name;
-      } else {
-        final r = await FilePicker.platform.pickFiles();
-        path = r?.files.single.path;
-        name = r?.files.single.name;
       }
       if (path == null) return;
       setState(() => uploading = true);
@@ -399,7 +394,6 @@ class _ChatViewState extends State<ChatView> {
           item(Icons.photo, 'Photo', 'image'),
           item(Icons.photo_camera, 'Camera', 'camera'),
           item(Icons.videocam, 'Video', 'video'),
-          item(Icons.insert_drive_file, 'File', 'file'),
         ]),
       ),
     );
