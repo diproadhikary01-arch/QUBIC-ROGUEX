@@ -16,6 +16,8 @@ dependencies:
   package_info_plus: ^8.0.0
   url_launcher: ^6.3.0
   image_picker: ^1.1.2
+  zego_uikit_prebuilt_call: ^4.8.0
+  zego_uikit_signaling_plugin: ^2.8.0
 
 flutter:
   uses-material-design: true
