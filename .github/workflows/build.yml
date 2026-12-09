@@ -38,6 +38,14 @@ jobs:
               fi
             fi
           done
+      - name: Add call permissions and rules
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"\/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"\/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"\/>\n    <uses-permission android:name="android.permission.BLUETOOTH"\/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"\/>\n    <application/' "$M"
+          cat > android/app/proguard-rules.pro <<'EOF'
+          -keep class **.zego.** { *; }
+          -dontwarn com.itgsa.opensdk.mediaunit.**
+          EOF
       - name: Generate app icon
         run: |
           pip install pillow --break-system-packages || pip install pillow
@@ -70,8 +78,21 @@ jobs:
           out += ");\n"
           open('lib/firebase_options.dart', 'w').write(out)
           EOF
+      - name: Generate call config from secrets
+        env:
+          ZEGO_APP_ID: ${{ secrets.ZEGO_APP_ID }}
+          ZEGO_APP_SIGN: ${{ secrets.ZEGO_APP_SIGN }}
+        run: |
+          printf "const int zegoAppId = %s;\nconst String zegoAppSign = '%s';\n" "$ZEGO_APP_ID" "$ZEGO_APP_SIGN" > lib/zego_config.dart
       - run: flutter pub get
-      - run: flutter build apk --release --build-number=${{ github.run_number }}
+      - name: Build APK (retry if network fails)
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --build-number=${{ github.run_number }} && exit 0
+            echo "Build failed, retrying in 60 seconds..."
+            sleep 60
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: QUBIC-ROGUEX-apk
