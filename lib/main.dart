@@ -11,6 +11,7 @@ import 'profile.dart';
 import 'update.dart';
 import 'user_profile.dart';
 import 'upload.dart';
+import 'call.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -22,6 +23,7 @@ const kCard = Color(0xFF0A1220);
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
+  await setupCalls();
   runApp(const App());
 }
 
@@ -30,6 +32,7 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'QUBIC ROGUEX',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -64,6 +67,7 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+    startCalls();
     WidgetsBinding.instance
         .addPostFrameCallback((_) => checkForUpdate(context));
   }
@@ -271,23 +275,27 @@ class PrivateChat extends StatelessWidget {
       {required this.chatId, required this.user, required this.name, super.key});
   @override
   Widget build(BuildContext context) {
+    final otherUid =
+        chatId.split('_').firstWhere((x) => x != auth.currentUser!.uid);
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
         backgroundColor: const Color(0xFF06182E),
         titleSpacing: 0,
+        actions: callButtons(otherUid, name),
         title: Row(children: [
           GestureDetector(
             onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                    builder: (_) => UserProfile(chatId
-                        .split('_')
-                        .firstWhere((x) => x != auth.currentUser!.uid)))),
+                MaterialPageRoute(builder: (_) => UserProfile(otherUid))),
             child: avatar(user, name, r: 18),
           ),
           const SizedBox(width: 10),
-          Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Flexible(
+            child: Text(name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
         ]),
       ),
       body: SafeArea(child: ChatView(chatId)),
