@@ -16,6 +16,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.24.5'
           channel: stable
       - name: Keep signing key between builds
         uses: actions/cache@v4
@@ -85,6 +86,17 @@ jobs:
         run: |
           printf "const int zegoAppId = %s;\nconst String zegoAppSign = '%s';\n" "$ZEGO_APP_ID" "$ZEGO_APP_SIGN" > lib/zego_config.dart
       - run: flutter pub get
+      - name: Patch old ZEGO gradle files
+        run: |
+          for d in zego_zim zego_zpns zego_express_engine zego_uikit_signaling_plugin; do
+            for p in $(find ~/.pub-cache/hosted/pub.dev -maxdepth 1 -type d -name "$d-*"); do
+              f="$p/android/build.gradle"
+              if [ -f "$f" ]; then
+                sed -i 's/jcenter()/mavenCentral()/g' "$f"
+                echo "Patched $f"
+              fi
+            done
+          done
       - name: Build APK (retry if network fails)
         run: |
           for i in 1 2 3; do
