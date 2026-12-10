@@ -80,14 +80,16 @@ jobs:
         run: |
           printf "const String agoraAppId = '%s';\n" "$AGORA_APP_ID" > lib/agora_config.dart
       - run: flutter pub get
-      - name: Inspect agora gradle
+      - name: Patch agora compileSdk
         run: |
           for p in $(find ~/.pub-cache/hosted/pub.dev -maxdepth 1 -type d -name "agora_rtc_engine-*"); do
-            echo "== $p"
-            cat "$p/android/build.gradle"
+            f="$p/android/build.gradle"
+            echo "== BEFORE $f"
+            grep -n -i "compileSdk" "$f" || echo "no compileSdk line found"
+            sed -i -E 's/compileSdk(Version)?[ =(]+[0-9]+\)?/compileSdkVersion 34/' "$f"
+            echo "== AFTER"
+            grep -n -i "compileSdk" "$f" || echo "no compileSdk line found"
           done
-          echo "== android/build.gradle*"
-          cat android/build.gradle* 2>/dev/null | head -60
       - name: Build APK (retry if network fails)
         run: |
           for i in 1 2 3; do
