@@ -74,6 +74,11 @@ jobs:
           out += ");\n"
           open('lib/firebase_options.dart', 'w').write(out)
           EOF
+      - name: Generate call config from secrets
+        env:
+          AGORA_APP_ID: ${{ secrets.AGORA_APP_ID }}
+        run: |
+          printf "const String agoraAppId = '%s';\n" "$AGORA_APP_ID" > lib/agora_config.dart
       - run: flutter pub get
       - name: Build APK (retry if network fails)
         run: |
