@@ -80,6 +80,33 @@ jobs:
         run: |
           printf "const String agoraAppId = '%s';\n" "$AGORA_APP_ID" > lib/agora_config.dart
       - run: flutter pub get
+      - name: Raise compileSdk for all plugins
+        run: |
+          if [ -f android/build.gradle ]; then
+            cat >> android/build.gradle <<'EOF'
+
+          subprojects {
+              afterEvaluate { p ->
+                  if (p.hasProperty('android')) {
+                      p.android {
+                          compileSdkVersion 35
+                      }
+                  }
+              }
+          }
+          EOF
+          else
+            cat >> android/build.gradle.kts <<'EOF'
+
+          subprojects {
+              afterEvaluate {
+                  extensions.findByName("android")?.let { ext ->
+                      (ext as com.android.build.gradle.BaseExtension).compileSdkVersion(35)
+                  }
+              }
+          }
+          EOF
+          fi
       - name: Build APK (retry if network fails)
         run: |
           for i in 1 2 3; do
