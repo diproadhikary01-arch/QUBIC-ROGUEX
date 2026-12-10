@@ -80,16 +80,23 @@ jobs:
         run: |
           printf "const String agoraAppId = '%s';\n" "$AGORA_APP_ID" > lib/agora_config.dart
       - run: flutter pub get
-      - name: Raise compileSdk for plugins
+      - name: Force compileSdk for all plugins
         run: |
-          for p in $(find ~/.pub-cache/hosted/pub.dev -maxdepth 1 -type d \( -name "agora_rtc_engine-*" -o -name "iris_*" -o -name "permission_handler_android-*" \)); do
-            f="$p/android/build.gradle"
-            if [ -f "$f" ]; then
-              sed -i -E 's/compileSdkVersion[ =]+[0-9]+/compileSdkVersion 35/; s/compileSdk[ =]+[0-9]+/compileSdk 35/' "$f"
-              echo "Patched $f"
-              grep -n "compileSdk" "$f" || true
-            fi
-          done
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/sdk.gradle <<'EOF'
+          allprojects {
+              plugins.withId('com.android.library') {
+                  android {
+                      compileSdkVersion 35
+                  }
+              }
+              plugins.withId('com.android.application') {
+                  android {
+                      compileSdkVersion 35
+                  }
+              }
+          }
+          EOF
       - name: Build APK (retry if network fails)
         run: |
           for i in 1 2 3; do
