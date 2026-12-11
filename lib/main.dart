@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -25,1103 +24,1207 @@ const kBg = Color(0xFF050A14);
 const kCard = Color(0xFF0A1220);
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: firebaseOptions);
-  await setupCalls();
-  runApp(const App());
+WidgetsFlutterBinding.ensureInitialized();
+await Firebase.initializeApp(options: firebaseOptions);
+await setupCalls();
+runApp(const App());
 }
 
 class App extends StatelessWidget {
-  const App({super.key});
+const App({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: navigatorKey,
-      title: 'QUBIC ROGUEX',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorSchemeSeed: kBlue,
-        scaffoldBackgroundColor: kBg,
-        useMaterial3: true,
-      ),
-      home: StreamBuilder<User?>(
-        stream: auth.authStateChanges(),
-        builder: (c, s) {
-          if (s.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          }
-          return s.data == null ? const LoginScreen() : const Home();
-        },
-      ),
-    );
-  }
+@override
+Widget build(BuildContext context) {
+return MaterialApp(
+navigatorKey: navigatorKey,
+title: 'QUBIC ROGUEX',
+debugShowCheckedModeBanner: false,
+theme: ThemeData(
+brightness: Brightness.dark,
+colorSchemeSeed: kBlue,
+scaffoldBackgroundColor: kBg,
+useMaterial3: true,
+),
+home: StreamBuilder<User?>(
+stream: auth.authStateChanges(),
+builder: (c, s) {
+if (s.connectionState == ConnectionState.waiting) {
+return const Scaffold(
+body: Center(child: CircularProgressIndicator()),
+);
+}
+return s.data == null ? const LoginScreen() : const Home();
+},
+),
+);
+}
 }
 
 // ================= HOME =================
 
 class Home extends StatefulWidget {
-  const Home({super.key});
+const Home({super.key});
 
-  @override
-  State<Home> createState() => _HomeState();
+@override
+State<Home> createState() => _HomeState();
 }
 
 class _HomeState extends State<Home> {
-  int i = 0;
+int i = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    startPresence();
-    startCalls();
+@override
+void initState() {
+super.initState();
+startPresence();
+startCalls();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      checkForUpdate(context);
-    });
-  }
+WidgetsBinding.instance.addPostFrameCallback((_) {  
+  checkForUpdate(context);  
+});
 
-  @override
-  Widget build(BuildContext context) {
-    final pages = [
-      const Inbox(),
-      const SquadRoom(),
-      const Profile(),
-    ];
+}
 
-    return Scaffold(
-      backgroundColor: kBg,
-      body: SafeArea(
-        bottom: false,
-        child: pages[i],
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: kBlue.withOpacity(0.4)),
-          ),
-        ),
-        child: NavigationBar(
-          backgroundColor: const Color(0xFF070D18),
-          indicatorColor: kBlue.withOpacity(0.25),
-          selectedIndex: i,
-          onDestinationSelected: (v) => setState(() => i = v),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline),
-              selectedIcon: Icon(Icons.chat_bubble, color: kBlue),
-              label: 'Inbox',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.groups_outlined),
-              selectedIcon: Icon(Icons.groups, color: kBlue),
-              label: 'Squad',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person, color: kBlue),
-              label: 'Profile',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+@override
+Widget build(BuildContext context) {
+final pages = [
+const Inbox(),
+const SquadRoom(),
+const Profile(),
+];
+
+return Scaffold(  
+  backgroundColor: kBg,  
+  body: SafeArea(  
+    bottom: false,  
+    child: pages[i],  
+  ),  
+  bottomNavigationBar: Container(  
+    decoration: BoxDecoration(  
+      border: Border(  
+        top: BorderSide(color: kBlue.withOpacity(0.4)),  
+      ),  
+    ),  
+    child: NavigationBar(  
+      backgroundColor: const Color(0xFF070D18),  
+      indicatorColor: kBlue.withOpacity(0.25),  
+      selectedIndex: i,  
+      onDestinationSelected: (v) => setState(() => i = v),  
+      destinations: const [  
+        NavigationDestination(  
+          icon: Icon(Icons.chat_bubble_outline),  
+          selectedIcon: Icon(Icons.chat_bubble, color: kBlue),  
+          label: 'Inbox',  
+        ),  
+        NavigationDestination(  
+          icon: Icon(Icons.groups_outlined),  
+          selectedIcon: Icon(Icons.groups, color: kBlue),  
+          label: 'Squad',  
+        ),  
+        NavigationDestination(  
+          icon: Icon(Icons.person_outline),  
+          selectedIcon: Icon(Icons.person, color: kBlue),  
+          label: 'Profile',  
+        ),  
+      ],  
+    ),  
+  ),  
+);
+
+}
 }
 
 // ================= HEADER =================
 
 class Header extends StatelessWidget {
-  final String title;
-  final String sub;
-  final bool logo;
+final String title;
+final String sub;
+final bool logo;
 
-  const Header(
-    this.title,
-    this.sub, {
-    this.logo = false,
-    super.key,
-  });
+const Header(
+this.title,
+this.sub, {
+this.logo = false,
+super.key,
+});
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF06182E), kBg],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        border: Border(
-          bottom: BorderSide(color: kBlue.withOpacity(0.25)),
-        ),
-      ),
-      child: Row(
-        children: [
-          if (logo)
-            Container(
-              width: 46,
-              height: 46,
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.black,
-                border: Border.all(color: kBlue, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: kBlue.withOpacity(0.5),
-                    blurRadius: 10,
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: Image.asset('assets/icon.png'),
-              ),
-            ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  sub,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+@override
+Widget build(BuildContext context) {
+return Container(
+padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+decoration: BoxDecoration(
+gradient: const LinearGradient(
+colors: [Color(0xFF06182E), kBg],
+begin: Alignment.topCenter,
+end: Alignment.bottomCenter,
+),
+border: Border(
+bottom: BorderSide(color: kBlue.withOpacity(0.25)),
+),
+),
+child: Row(
+children: [
+if (logo)
+Container(
+width: 46,
+height: 46,
+margin: const EdgeInsets.only(right: 12),
+padding: const EdgeInsets.all(4),
+decoration: BoxDecoration(
+shape: BoxShape.circle,
+color: Colors.black,
+border: Border.all(color: kBlue, width: 2),
+boxShadow: [
+BoxShadow(
+color: kBlue.withOpacity(0.5),
+blurRadius: 10,
+),
+],
+),
+child: ClipOval(
+child: Image.asset('assets/icon.png'),
+),
+),
+Expanded(
+child: Column(
+crossAxisAlignment: CrossAxisAlignment.start,
+children: [
+Text(
+title,
+style: const TextStyle(
+fontSize: 24,
+fontWeight: FontWeight.w800,
+),
+),
+Text(
+sub,
+style: const TextStyle(
+color: Colors.white54,
+fontSize: 13,
+),
+),
+],
+),
+),
+],
+),
+);
+}
 }
 
 // ================= AVATAR =================
 
 Widget avatar(Map<String, dynamic> u, String n, {double r = 24}) {
-  final photo = (u['photo'] ?? '').toString();
+final photo = (u['photo'] ?? '').toString();
 
-  return Container(
-    padding: const EdgeInsets.all(2),
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      border: Border.all(color: kBlue, width: 1.5),
-    ),
-    child: CircleAvatar(
-      radius: r,
-      backgroundColor: const Color(0xFF0F1E36),
-      backgroundImage:
-          photo.isEmpty ? null : MemoryImage(base64Decode(photo)),
-      child: photo.isEmpty
-          ? Text(
-              n.isEmpty ? '?' : n[0].toUpperCase(),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            )
-          : null,
-    ),
-  );
+return Container(
+padding: const EdgeInsets.all(2),
+decoration: BoxDecoration(
+shape: BoxShape.circle,
+border: Border.all(color: kBlue, width: 1.5),
+),
+child: CircleAvatar(
+radius: r,
+backgroundColor: const Color(0xFF0F1E36),
+backgroundImage:
+photo.isEmpty ? null : MemoryImage(base64Decode(photo)),
+child: photo.isEmpty
+? Text(
+n.isEmpty ? '?' : n[0].toUpperCase(),
+style: const TextStyle(fontWeight: FontWeight.bold),
+)
+: null,
+),
+);
 }
 
 // ================= SQUAD ROOM =================
 
 class SquadRoom extends StatelessWidget {
-  const SquadRoom({super.key});
+const SquadRoom({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: const [
-        Header(
-          'Squad Room',
-          'Everyone in one place',
-          logo: true,
-        ),
-        SquadTools(),
-        Expanded(child: ChatView('squad_room')),
-      ],
-    );
-  }
+@override
+Widget build(BuildContext context) {
+return Column(
+children: const [
+Header(
+'Squad Room',
+'Everyone in one place',
+logo: true,
+),
+SquadTools(),
+Expanded(child: ChatView('squad_room')),
+],
+);
+}
 }
 
 // ================= INBOX =================
 
 class Inbox extends StatelessWidget {
-  const Inbox({super.key});
+const Inbox({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final me = auth.currentUser!.uid;
+@override
+Widget build(BuildContext context) {
+final me = auth.currentUser!.uid;
 
-    return Column(
-      children: [
-        const Header('Inbox', 'Message your squadmates'),
+return Column(  
+  children: [  
+    const Header('Inbox', 'Message your squadmates'),  
 
-        // CREATE PRIVATE GROUP BUTTON
+    Padding(  
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),  
+      child: SizedBox(  
+        width: double.infinity,  
+        child: OutlinedButton.icon(  
+          icon: const Icon(Icons.group_add),  
+          label: const Text('New private group'),  
+          onPressed: () => createGroupDialog(context),  
+        ),  
+      ),  
+    ),  
 
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-          child: SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.group_add),
-              label: const Text('New private group'),
-              onPressed: () => createGroupDialog(context),
-            ),
-          ),
-        ),
+    Expanded(  
+      child: StreamBuilder<QuerySnapshot>(  
+        stream: db.collection('users').snapshots(),  
+        builder: (c, s) {  
+          if (s.hasError) {  
+            return const Center(  
+              child: Text('Could not load inbox'),  
+            );  
+          }  
 
-        // USERS + GROUPS
+          if (!s.hasData) {  
+            return const Center(  
+              child: CircularProgressIndicator(),  
+            );  
+          }  
 
-        Expanded(
-          child: StreamBuilder<QuerySnapshot>(
-            stream: db.collection('users').snapshots(),
-            builder: (c, s) {
-              if (s.hasError) {
-                return const Center(
-                  child: Text('Could not load inbox'),
-                );
-              }
+          final docs =  
+              s.data!.docs.where((d) => d.id != me).toList();  
 
-              if (!s.hasData) {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
-              }
+          return ListView(  
+            padding: const EdgeInsets.all(14),  
+            children: [  
+              const GroupList(),  
 
-              final docs =
-                  s.data!.docs.where((d) => d.id != me).toList();
+              if (docs.isEmpty)  
+                const Padding(  
+                  padding: EdgeInsets.all(20),  
+                  child: Center(  
+                    child: Text(  
+                      'No players yet. Ask your squad to register.',  
+                      style: TextStyle(color: Colors.white60),  
+                    ),  
+                  ),  
+                ),  
 
-              return ListView(
-                padding: const EdgeInsets.all(14),
-                children: [
-                  // PRIVATE GROUP LIST
+              ...docs.map((d) {  
+                final u = d.data() as Map<String, dynamic>;  
+                final n = (u['name'] ?? '?').toString();  
 
-                  const GroupList(),
+                final sub =  
+                    ('${u['rank'] ?? ''} ${u['role'] ?? ''}'.trim() +  
+                            (isOnline(u) ? '  • Online' : ''))  
+                        .trim();  
 
-                  // USER LIST
+                return GestureDetector(  
+                  onTap: () {  
+                    final ids = [me, d.id]..sort();  
 
-                  if (docs.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Center(
-                        child: Text(
-                          'No players yet. Ask your squad to register.',
-                          style: TextStyle(color: Colors.white60),
-                        ),
-                      ),
-                    ),
+                    Navigator.push(  
+                      context,  
+                      MaterialPageRoute(  
+                        builder: (_) => PrivateChat(  
+                          chatId: ids.join('_'),  
+                          user: u,  
+                          name: n,  
+                        ),  
+                      ),  
+                    );  
+                  },  
+                  child: Container(  
+                    margin: const EdgeInsets.only(bottom: 12),  
+                    padding: const EdgeInsets.all(12),  
+                    decoration: BoxDecoration(  
+                      color: kCard,  
+                      borderRadius: BorderRadius.circular(22),  
+                      border: Border.all(  
+                        color: kBlue.withOpacity(0.6),  
+                      ),  
+                      boxShadow: [  
+                        BoxShadow(  
+                          color: kBlue.withOpacity(0.15),  
+                          blurRadius: 10,  
+                        ),  
+                      ],  
+                    ),  
+                    child: Row(  
+                      children: [  
+                        GestureDetector(  
+                          onTap: () => Navigator.push(  
+                            context,  
+                            MaterialPageRoute(  
+                              builder: (_) => UserProfile(d.id),  
+                            ),  
+                          ),  
+                          child: avatar(u, n),  
+                        ),  
+                        const SizedBox(width: 14),  
+                        Expanded(  
+                          child: Column(  
+                            crossAxisAlignment:  
+                                CrossAxisAlignment.start,  
+                            children: [  
+                              Text(  
+                                n,  
+                                style: const TextStyle(  
+                                  fontSize: 17,  
+                                  fontWeight: FontWeight.bold,  
+                                ),  
+                              ),  
+                              if (sub.isNotEmpty)  
+                                Text(  
+                                  sub,  
+                                  style: const TextStyle(  
+                                    color: Colors.white54,  
+                                  ),  
+                                ),  
+                            ],  
+                          ),  
+                        ),  
+                        const Icon(  
+                          Icons.chevron_right,  
+                          color: kBlue,  
+                        ),  
+                      ],  
+                    ),  
+                  ),  
+                );  
+              }),  
+            ],  
+          );  
+        },  
+      ),  
+    ),  
+  ],  
+);
 
-                  ...docs.map((d) {
-                    final u = d.data() as Map<String, dynamic>;
-                    final n = (u['name'] ?? '?').toString();
-
-                    final sub =
-                        ('${u['rank'] ?? ''} ${u['role'] ?? ''}'.trim() +
-                                (isOnline(u) ? '  • Online' : ''))
-                            .trim();
-
-                    return GestureDetector(
-                      onTap: () {
-                        final ids = [me, d.id]..sort();
-
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => PrivateChat(
-                              chatId: ids.join('_'),
-                              user: u,
-                              name: n,
-                            ),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: kCard,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: kBlue.withOpacity(0.6),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: kBlue.withOpacity(0.15),
-                              blurRadius: 10,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            GestureDetector(
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => UserProfile(d.id),
-                                ),
-                              ),
-                              child: avatar(u, n),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    n,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  if (sub.isNotEmpty)
-                                    Text(
-                                      sub,
-                                      style: const TextStyle(
-                                        color: Colors.white54,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const Icon(
-                              Icons.chevron_right,
-                              color: kBlue,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
+}
 }
 
 // ================= PRIVATE CHAT =================
 
 class PrivateChat extends StatelessWidget {
-  final String chatId;
-  final Map<String, dynamic> user;
-  final String name;
+final String chatId;
+final Map<String, dynamic> user;
+final String name;
 
-  const PrivateChat({
-    required this.chatId,
-    required this.user,
-    required this.name,
-    super.key,
-  });
+const PrivateChat({
+required this.chatId,
+required this.user,
+required this.name,
+super.key,
+});
 
-  @override
-  Widget build(BuildContext context) {
-    final otherUid =
-        chatId.split('_').firstWhere((x) => x != auth.currentUser!.uid);
+@override
+Widget build(BuildContext context) {
+final otherUid =
+chatId.split('_').firstWhere((x) => x != auth.currentUser!.uid);
 
-    return Scaffold(
-      backgroundColor: kBg,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF06182E),
-        titleSpacing: 0,
-        actions: callButtons(otherUid, name),
-        title: Row(
-          children: [
-            GestureDetector(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => UserProfile(otherUid),
-                ),
-              ),
-              child: avatar(user, name, r: 18),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                name,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-      ),
-      body: SafeArea(
-        child: ChatView(chatId),
-      ),
-    );
-  }
+return Scaffold(  
+  backgroundColor: kBg,  
+  appBar: AppBar(  
+    backgroundColor: const Color(0xFF06182E),  
+    titleSpacing: 0,  
+    actions: callButtons(otherUid, name),  
+    title: Row(  
+      children: [  
+        GestureDetector(  
+          onTap: () => Navigator.push(  
+            context,  
+            MaterialPageRoute(  
+              builder: (_) => UserProfile(otherUid),  
+            ),  
+          ),  
+          child: avatar(user, name, r: 18),  
+        ),  
+        const SizedBox(width: 10),  
+        Flexible(  
+          child: Text(  
+            name,  
+            overflow: TextOverflow.ellipsis,  
+            style: const TextStyle(fontWeight: FontWeight.bold),  
+          ),  
+        ),  
+      ],  
+    ),  
+  ),  
+  body: SafeArea(  
+    child: ChatView(chatId),  
+  ),  
+);
+
+}
 }
 
 // ================= IMAGE VIEWER =================
 
 class ImageViewer extends StatelessWidget {
-  final String url;
+final String url;
 
-  const ImageViewer(this.url, {super.key});
+const ImageViewer(this.url, {super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.transparent),
-      body: Center(
-        child: InteractiveViewer(
-          child: Image.network(url),
-        ),
-      ),
-    );
-  }
+@override
+Widget build(BuildContext context) {
+return Scaffold(
+backgroundColor: Colors.black,
+appBar: AppBar(backgroundColor: Colors.transparent),
+body: Center(
+child: InteractiveViewer(
+child: Image.network(url),
+),
+),
+);
+}
 }
 
 // ================= CHAT VIEW =================
 
 class ChatView extends StatefulWidget {
-  final String chatId;
+final String chatId;
 
-  const ChatView(this.chatId, {super.key});
+const ChatView(this.chatId, {super.key});
 
-  @override
-  State<ChatView> createState() => _ChatViewState();
+@override
+State<ChatView> createState() => _ChatViewState();
 }
 
 class _ChatViewState extends State<ChatView> {
-  final ctrl = TextEditingController();
+final ctrl = TextEditingController();
+bool uploading = false;
 
-  bool uploading = false;
+// MESSAGE COLLECTION
+CollectionReference<Map<String, dynamic>> get msgs {
+if (widget.chatId.startsWith('groups/')) {
+final groupId = widget.chatId.substring(7);
 
-  // ================= MESSAGE COLLECTION =================
+return db  
+      .collection('groups')  
+      .doc(groupId)  
+      .collection('messages');  
+}  
 
-  CollectionReference<Map<String, dynamic>> get msgs {
-    if (widget.chatId.startsWith('groups/')) {
-      final groupId = widget.chatId.substring(7);
+return db  
+    .collection('chats')  
+    .doc(widget.chatId)  
+    .collection('messages');
 
-      return db
-          .collection('groups')
-          .doc(groupId)
-          .collection('messages');
-    }
+}
 
-    return db
-        .collection('chats')
-        .doc(widget.chatId)
-        .collection('messages');
-  }
+// SEND MESSAGE
+Future<void> sendMsg({
+String text = '',
+String type = 'text',
+String url = '',
+String fileName = '',
+}) async {
+final u = auth.currentUser;
+if (u == null) return;
 
-  // ================= SEND MESSAGE =================
+try {  
+  await msgs.add({  
+    'text': text,  
+    'type': type,  
+    'url': url,  
+    'fileName': fileName,  
+    'uid': u.uid,  
+    'name': u.displayName ?? 'Player',  
+    'time': FieldValue.serverTimestamp(),  
+  });  
+} catch (e) {  
+  if (!mounted) return;  
 
-  Future<void> sendMsg({
-    String text = '',
-    String type = 'text',
-    String url = '',
-    String fileName = '',
-  }) async {
-    final u = auth.currentUser;
+  ScaffoldMessenger.of(context).showSnackBar(  
+    SnackBar(content: Text('Message failed: $e')),  
+  );  
+}
 
-    if (u == null) return;
+}
 
-    try {
-      await msgs.add({
-        'text': text,
-        'type': type,
-        'url': url,
-        'fileName': fileName,
-        'uid': u.uid,
-        'name': u.displayName ?? 'Player',
-        'time': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Message failed: $e')),
-        );
-      }
-    }
-  }
+Future<void> send() async {
+final t = ctrl.text.trim();
+if (t.isEmpty || uploading) return;
 
-  Future<void> send() async {
-    final t = ctrl.text.trim();
+ctrl.clear();  
+await sendMsg(text: t);
 
-    if (t.isEmpty) return;
+}
 
-    ctrl.clear();
-    await sendMsg(text: t);
-  }
+// ATTACH FILE
+Future<void> attach(String kind) async {
+String? path;
+String? name;
 
-  // ================= ATTACH FILE =================
+try {  
+  if (kind == 'image' || kind == 'camera') {  
+    final x = await ImagePicker().pickImage(  
+      source: kind == 'camera'  
+          ? ImageSource.camera  
+          : ImageSource.gallery,  
+      imageQuality: 80,  
+      maxWidth: 1600,  
+    );  
 
-  Future<void> attach(String kind) async {
-    String? path;
-    String? name;
+    path = x?.path;  
+    name = x?.name;  
+  } else if (kind == 'video') {  
+    final x = await ImagePicker().pickVideo(  
+      source: ImageSource.gallery,  
+    );  
 
-    try {
-      if (kind == 'image' || kind == 'camera') {
-        final x = await ImagePicker().pickImage(
-          source: kind == 'camera'
-              ? ImageSource.camera
-              : ImageSource.gallery,
-          imageQuality: 80,
-          maxWidth: 1600,
-        );
+    path = x?.path;  
+    name = x?.name;  
+  }  
 
-        path = x?.path;
-        name = x?.name;
-      } else if (kind == 'video') {
-        final x = await ImagePicker().pickVideo(
-          source: ImageSource.gallery,
-        );
+  if (path == null || !mounted) return;  
 
-        path = x?.path;
-        name = x?.name;
-      }
+  setState(() => uploading = true);  
 
-      if (path == null) return;
+  final url = await uploadFile(path, name ?? 'file');  
 
-      setState(() => uploading = true);
+  await sendMsg(  
+    type: kind == 'camera' ? 'image' : kind,  
+    url: url,  
+    fileName: name ?? 'file',  
+  );  
+} catch (e) {  
+  if (mounted) {  
+    ScaffoldMessenger.of(context).showSnackBar(  
+      SnackBar(content: Text('Could not send: $e')),  
+    );  
+  }  
+} finally {  
+  if (mounted) {  
+    setState(() => uploading = false);  
+  }  
+}
 
-      final url = await uploadFile(path, name ?? 'file');
+}
 
-      await sendMsg(
-        type: kind == 'camera' ? 'image' : kind,
-        url: url,
-        fileName: name ?? 'file',
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send: $e')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => uploading = false);
-      }
-    }
-  }
+// ATTACH MENU
+void attachMenu() {
+Widget item(IconData icon, String label, String kind) {
+return ListTile(
+leading: Icon(icon, color: kBlue),
+title: Text(label),
+onTap: () {
+Navigator.pop(context);
+attach(kind);
+},
+);
+}
 
-  void attachMenu() {
-    Widget item(IconData icon, String label, String kind) {
-      return ListTile(
-        leading: Icon(icon, color: kBlue),
-        title: Text(label),
-        onTap: () {
-          Navigator.pop(context);
-          attach(kind);
-        },
-      );
-    }
+showModalBottomSheet(  
+  context: context,  
+  backgroundColor: kCard,  
+  builder: (_) => SafeArea(  
+    child: Wrap(  
+      children: [  
+        item(Icons.photo, 'Photo', 'image'),  
+        item(Icons.photo_camera, 'Camera', 'camera'),  
+        item(Icons.videocam, 'Video', 'video'),  
+      ],  
+    ),  
+  ),  
+);
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: kCard,
-      builder: (_) => SafeArea(
-        child: Wrap(
-          children: [
-            item(Icons.photo, 'Photo', 'image'),
-            item(Icons.photo_camera, 'Camera', 'camera'),
-            item(Icons.videocam, 'Video', 'video'),
-          ],
-        ),
-      ),
-    );
-  }
+}
 
-  // ================= OPEN FILE =================
+// OPEN FILE
+Future<void> open(String url) async {
+final uri = Uri.tryParse(url);
+if (uri == null) return;
 
-  Future<void> open(String url) async {
-    final uri = Uri.tryParse(url);
+try {  
+  await launchUrl(  
+    uri,  
+    mode: LaunchMode.externalApplication,  
+  );  
+} catch (e) {  
+  if (mounted) {  
+    ScaffoldMessenger.of(context).showSnackBar(  
+      SnackBar(content: Text('Could not open file: $e')),  
+    );  
+  }  
+}
 
-    if (uri == null) return;
+}
 
-    try {
-      await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open file: $e')),
-        );
-      }
-    }
-  }
+// MESSAGE CONTENT
+Widget content(Map<String, dynamic> m) {
+final type = (m['type'] ?? 'text').toString();
+final url = (m['url'] ?? '').toString();
+final text = (m['text'] ?? '').toString();
+final fileName = (m['fileName'] ?? '').toString();
 
-  // ================= MESSAGE CONTENT =================
+final children = <Widget>[];  
 
-  Widget content(Map<String, dynamic> m) {
-    final type = (m['type'] ?? 'text').toString();
-    final url = (m['url'] ?? '').toString();
-    final text = (m['text'] ?? '').toString();
-    final fileName = (m['fileName'] ?? '').toString();
+if (type == 'image' && url.isNotEmpty) {  
+  children.add(  
+    GestureDetector(  
+      onTap: () => Navigator.push(  
+        context,  
+        MaterialPageRoute(  
+          builder: (_) => ImageViewer(url),  
+        ),  
+      ),  
+      child: ClipRRect(  
+        borderRadius: BorderRadius.circular(12),  
+        child: Image.network(  
+          url,  
+          width: 220,  
+          fit: BoxFit.cover,  
+          loadingBuilder: (c, w, p) => p == null  
+              ? w  
+              : const SizedBox(  
+                  width: 220,  
+                  height: 140,  
+                  child: Center(  
+                    child: CircularProgressIndicator(),  
+                  ),  
+                ),  
+          errorBuilder: (_, __, ___) => const Text(  
+            'Image unavailable',  
+          ),  
+        ),  
+      ),  
+    ),  
+  );  
+} else if ((type == 'video' || type == 'file') &&  
+    url.isNotEmpty) {  
+  children.add(  
+    GestureDetector(  
+      onTap: () => open(url),  
+      child: Container(  
+        padding: const EdgeInsets.all(10),  
+        decoration: BoxDecoration(  
+          color: Colors.black26,  
+          borderRadius: BorderRadius.circular(12),  
+        ),  
+        child: Row(  
+          mainAxisSize: MainAxisSize.min,  
+          children: [  
+            Icon(  
+              type == 'video'  
+                  ? Icons.play_circle_fill  
+                  : Icons.description,  
+              size: 34,  
+              color: Colors.white,  
+            ),  
+            const SizedBox(width: 10),  
+            Flexible(  
+              child: Text(  
+                fileName.isEmpty  
+                    ? (type == 'video' ? 'Video' : 'File')  
+                    : fileName,  
+                overflow: TextOverflow.ellipsis,  
+              ),  
+            ),  
+          ],  
+        ),  
+      ),  
+    ),  
+  );  
+}  
 
-    final children = <Widget>[];
+if (text.isNotEmpty) {  
+  children.add(  
+    Text(  
+      text,  
+      style: const TextStyle(fontSize: 15),  
+    ),  
+  );  
+}  
 
-    if (type == 'image' && url.isNotEmpty) {
-      children.add(
-        GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ImageViewer(url),
-            ),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              url,
-              width: 220,
-              fit: BoxFit.cover,
-              loadingBuilder: (c, w, p) => p == null
-                  ? w
-                  : const SizedBox(
-                      width: 220,
-                      height: 140,
-                      child: Center(
-                        child: CircularProgressIndicator(),
-                      ),
-                    ),
-            ),
-          ),
-        ),
-      );
-    } else if ((type == 'video' || type == 'file') &&
-        url.isNotEmpty) {
-      children.add(
-        GestureDetector(
-          onTap: () => open(url),
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.black26,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  type == 'video'
-                      ? Icons.play_circle_fill
-                      : Icons.description,
-                  size: 34,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    fileName.isEmpty
-                        ? (type == 'video' ? 'Video' : 'File')
-                        : fileName,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+return Column(  
+  crossAxisAlignment: CrossAxisAlignment.start,  
+  children: children,  
+);
 
-    if (text.isNotEmpty) {
-      children.add(
-        Text(
-          text,
-          style: const TextStyle(fontSize: 15),
-        ),
-      );
-    }
+}
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: children,
-    );
-  }
+// EMOJI REACTION
+Future<void> react(String id, String emoji) async {
+final me = auth.currentUser?.uid;
+if (me == null) return;
 
-  // ================= EDIT & UNSEND =================
+try {  
+  final ref = msgs.doc(id);  
+  final doc = await ref.get();  
 
-  void messageMenu(String id, Map<String, dynamic> m) {
-    final isText = (m['type'] ?? 'text').toString() == 'text';
+  if (!doc.exists) return;  
 
-    // IMPORTANT: PRIVATE + GROUP BOTH USE msgs
+  final reactions = Map<String, dynamic>.from(  
+    (doc.data()?['reactions'] as Map?) ?? {},  
+  );  
 
-    final ref = msgs.doc(id);
+  final current = reactions[me];  
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: kCard,
-      builder: (_) => SafeArea(
-        child: Wrap(
-          children: [
-            if (isText)
-              ListTile(
-                leading: const Icon(Icons.edit, color: kBlue),
-                title: const Text('Edit'),
-                onTap: () {
-                  Navigator.pop(context);
+  await ref.update({  
+    'reactions.$me':  
+        current == emoji ? FieldValue.delete() : emoji,  
+  });  
+} catch (e) {  
+  if (mounted) {  
+    ScaffoldMessenger.of(context).showSnackBar(  
+      SnackBar(content: Text('Reaction failed: $e')),  
+    );  
+  }  
+}
 
-                  final c = TextEditingController(
-                    text: (m['text'] ?? '').toString(),
-                  );
+}
 
-                  showDialog(
-                    context: context,
-                    builder: (_) => AlertDialog(
-                      title: const Text('Edit message'),
-                      content: TextField(
-                        controller: c,
-                        maxLines: null,
-                        autofocus: true,
-                        decoration: const InputDecoration(
-                          hintText: 'Edit your message...',
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton(
-                          onPressed: () async {
-                            final t = c.text.trim();
+// MESSAGE MENU
+void messageMenu(
+String id,
+Map<String, dynamic> m,
+bool mine,
+) {
+final isText = (m['type'] ?? 'text') == 'text';
+final ref = msgs.doc(id);
 
-                            if (t.isEmpty) return;
+const emojis = ['👍', '❤️', '😂', '😮', '😢', '🔥'];  
 
-                            try {
-                              await ref.update({
-                                'text': t,
-                                'edited': true,
-                              });
+showModalBottomSheet(  
+  context: context,  
+  backgroundColor: kCard,  
+  builder: (_) => SafeArea(  
+    child: Wrap(  
+      children: [  
+        // REACTIONS  
+        Padding(  
+          padding: const EdgeInsets.symmetric(vertical: 14),  
+          child: Row(  
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,  
+            children: emojis.map((emoji) {  
+              return GestureDetector(  
+                onTap: () {  
+                  Navigator.pop(context);  
+                  react(id, emoji);  
+                },  
+                child: Text(  
+                  emoji,  
+                  style: const TextStyle(fontSize: 30),  
+                ),  
+              );  
+            }).toList(),  
+          ),  
+        ),  
 
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context)
-                                    .showSnackBar(
-                                  SnackBar(
-                                    content: Text('Edit failed: $e'),
-                                  ),
-                                );
-                              }
-                            } finally {
-                              c.dispose();
-                            }
-                          },
-                          child: const Text('Save'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+        // EDIT  
+        if (mine && isText)  
+          ListTile(  
+            leading: const Icon(Icons.edit, color: kBlue),  
+            title: const Text('Edit'),  
+            onTap: () {  
+              Navigator.pop(context);  
 
-            ListTile(
-              leading: const Icon(
-                Icons.delete,
-                color: Colors.redAccent,
-              ),
-              title: const Text('Unsend (delete for everyone)'),
-              onTap: () {
-                Navigator.pop(context);
+              final c = TextEditingController(  
+                text: (m['text'] ?? '').toString(),  
+              );  
 
-                showDialog(
-                  context: context,
-                  builder: (_) => AlertDialog(
-                    title: const Text('Delete this message?'),
-                    content: const Text(
-                      'It will be removed for everyone.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel'),
-                      ),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.redAccent,
-                        ),
-                        onPressed: () async {
-                          try {
-                            await ref.delete();
+              showDialog(  
+                context: context,  
+                builder: (dialogContext) => AlertDialog(  
+                  title: const Text('Edit message'),  
+                  content: TextField(  
+                    controller: c,  
+                    maxLines: null,  
+                    autofocus: true,  
+                    decoration: const InputDecoration(  
+                      hintText: 'Edit your message...',  
+                    ),  
+                  ),  
+                  actions: [  
+                    TextButton(  
+                      onPressed: () =>  
+                          Navigator.pop(dialogContext),  
+                      child: const Text('Cancel'),  
+                    ),  
+                    FilledButton(  
+                      onPressed: () async {  
+                        final t = c.text.trim();  
+                        if (t.isEmpty) return;  
 
-                            if (context.mounted) {
-                              Navigator.pop(context);
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(
-                                SnackBar(
-                                  content: Text('Delete failed: $e'),
-                                ),
-                              );
-                            }
-                          }
-                        },
-                        child: const Text('Delete'),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+                        try {  
+                          await ref.update({  
+                            'text': t,  
+                            'edited': true,  
+                          });  
 
-  // ================= CHAT BUILD =================
+                          if (dialogContext.mounted) {  
+                            Navigator.pop(dialogContext);  
+                          }  
+                        } catch (e) {  
+                          if (mounted) {  
+                            ScaffoldMessenger.of(context)  
+                                .showSnackBar(  
+                              SnackBar(  
+                                content: Text('Edit failed: $e'),  
+                              ),  
+                            );  
+                          }  
+                        }  
+                      },  
+                      child: const Text('Save'),  
+                    ),  
+                  ],  
+                ),  
+              ).whenComplete(c.dispose);  
+            },  
+          ),  
 
-  @override
-  Widget build(BuildContext context) {
-    final me = auth.currentUser!.uid;
+        // UNSEND  
+        if (mine)  
+          ListTile(  
+            leading: const Icon(  
+              Icons.delete,  
+              color: Colors.redAccent,  
+            ),  
+            title: const Text('Unsend (delete for everyone)'),  
+            onTap: () {  
+              Navigator.pop(context);  
 
-    return Column(
-      children: [
-        Expanded(
-          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: msgs
-                .orderBy('time', descending: true)
-                .limit(100)
-                .snapshots(),
-            builder: (c, s) {
-              if (s.hasError) {
-                return const Center(
-                  child: Text('Could not load messages'),
-                );
-              }
+              showDialog(  
+                context: context,  
+                builder: (dialogContext) => AlertDialog(  
+                  title: const Text('Delete this message?'),  
+                  content: const Text(  
+                    'It will be removed for everyone.',  
+                  ),  
+                  actions: [  
+                    TextButton(  
+                      onPressed: () =>  
+                          Navigator.pop(dialogContext),  
+                      child: const Text('Cancel'),  
+                    ),  
+                    FilledButton(  
+                      style: FilledButton.styleFrom(  
+                        backgroundColor: Colors.redAccent,  
+                      ),  
+                      onPressed: () async {  
+                        try {  
+                          await ref.delete();  
 
-              if (!s.hasData) {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
-              }
+                          if (dialogContext.mounted) {  
+                            Navigator.pop(dialogContext);  
+                          }  
+                        } catch (e) {  
+                          if (mounted) {  
+                            ScaffoldMessenger.of(context)  
+                                .showSnackBar(  
+                              SnackBar(  
+                                content: Text('Delete failed: $e'),  
+                              ),  
+                            );  
+                          }  
+                        }  
+                      },  
+                      child: const Text('Delete'),  
+                    ),  
+                  ],  
+                ),  
+              );  
+            },  
+          ),  
+      ],  
+    ),  
+  ),  
+);
 
-              final docs = s.data!.docs;
+}
 
-              if (docs.isEmpty) {
-                return const Center(
-                  child: Text(
-                    'No messages yet. Say hi!',
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                );
-              }
+// REACTIONS DISPLAY
+Widget reactionsRow(Map<String, dynamic> m) {
+final reactions = Map<String, dynamic>.from(
+(m['reactions'] as Map?) ?? {},
+);
 
-              return ListView.builder(
-                reverse: true,
-                padding: const EdgeInsets.all(10),
-                itemCount: docs.length,
-                itemBuilder: (c, i) {
-                  final m = docs[i].data();
+if (reactions.isEmpty) {  
+  return const SizedBox.shrink();  
+}  
 
-                  final mine = m['uid'] == me;
+final counts = <String, int>{};  
 
-                  return Align(
-                    alignment: mine
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 3),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      constraints: BoxConstraints(
-                        maxWidth:
-                            MediaQuery.of(context).size.width * 0.75,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: mine
-                            ? const LinearGradient(
-                                colors: [
-                                  Color(0xFF0A84FF),
-                                  Color(0xFF0050E6),
-                                ],
-                              )
-                            : null,
-                        color: mine
-                            ? null
-                            : const Color(0xFF131C2E),
-                        borderRadius: BorderRadius.only(
-                          topLeft: const Radius.circular(18),
-                          topRight: const Radius.circular(18),
-                          bottomLeft: Radius.circular(mine ? 18 : 4),
-                          bottomRight: Radius.circular(mine ? 4 : 18),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (!mine)
-                            GestureDetector(
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => UserProfile(
-                                    (m['uid'] ?? '').toString(),
-                                  ),
-                                ),
-                              ),
-                              child: Text(
-                                (m['name'] ?? '').toString(),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: kBlue,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
+for (final emoji in reactions.values) {  
+  final e = emoji.toString();  
+  counts[e] = (counts[e] ?? 0) + 1;  
+}  
 
-                          // LONG PRESS FOR EDIT & UNSEND
+return Padding(  
+  padding: const EdgeInsets.only(top: 5),  
+  child: Wrap(  
+    spacing: 5,  
+    runSpacing: 4,  
+    children: counts.entries.map((e) {  
+      return Container(  
+        padding: const EdgeInsets.symmetric(  
+          horizontal: 8,  
+          vertical: 3,  
+        ),  
+        decoration: BoxDecoration(  
+          color: Colors.black38,  
+          borderRadius: BorderRadius.circular(15),  
+          border: Border.all(color: Colors.white12),  
+        ),  
+        child: Text(  
+          '${e.key} ${e.value}',  
+          style: const TextStyle(fontSize: 12),  
+        ),  
+      );  
+    }).toList(),  
+  ),  
+);
 
-                          GestureDetector(
-                            onLongPress: mine
-                                ? () => messageMenu(docs[i].id, m)
-                                : null,
-                            child: content(m),
-                          ),
+}
 
-                          if (m['edited'] == true)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 4),
-                              child: Text(
-                                'edited',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.white54,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
+// CHAT BUILD
+@override
+Widget build(BuildContext context) {
+final me = auth.currentUser?.uid;
 
-        // UPLOADING INDICATOR
+if (me == null) {  
+  return const Center(child: Text('Please sign in'));  
+}  
 
-        if (uploading)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                SizedBox(width: 10),
-                Text(
-                  'Uploading...',
-                  style: TextStyle(color: Colors.white60),
-                ),
-              ],
-            ),
-          ),
+return Column(  
+  children: [  
+    Expanded(  
+      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(  
+        stream: msgs  
+            .orderBy('time', descending: true)  
+            .limit(100)  
+            .snapshots(),  
+        builder: (c, s) {  
+          if (s.hasError) {  
+            return const Center(  
+              child: Text('Could not load messages'),  
+            );  
+          }  
 
-        // MESSAGE INPUT
+          if (!s.hasData) {  
+            return const Center(  
+              child: CircularProgressIndicator(),  
+            );  
+          }  
 
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: kCard,
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(
-                      color: kBlue.withOpacity(0.6),
-                    ),
-                  ),
-                  child: TextField(
-                    controller: ctrl,
-                    onSubmitted: (_) => send(),
-                    decoration: InputDecoration(
-                      hintText: 'Message...',
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
-                      ),
-                      suffixIcon: IconButton(
-                        icon: const Icon(
-                          Icons.attach_file,
-                          color: kBlue,
-                        ),
-                        onPressed: uploading ? null : attachMenu,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: uploading ? null : send,
-                child: Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF00A2FF),
-                        Color(0xFF0050E6),
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: kBlue.withOpacity(0.5),
-                        blurRadius: 12,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.send,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+          final docs = s.data!.docs;  
 
-  @override
-  void dispose() {
-    ctrl.dispose();
-    super.dispose();
-  }
+          if (docs.isEmpty) {  
+            return const Center(  
+              child: Text(  
+                'No messages yet. Say hi!',  
+                style: TextStyle(color: Colors.white54),  
+              ),  
+            );  
+          }  
+
+          return ListView.builder(  
+            reverse: true,  
+            padding: const EdgeInsets.all(10),  
+            itemCount: docs.length,  
+            itemBuilder: (c, i) {  
+              final m = docs[i].data();  
+              final mine = m['uid'] == me;  
+
+              return Align(  
+                alignment: mine  
+                    ? Alignment.centerRight  
+                    : Alignment.centerLeft,  
+                child: Container(  
+                  margin: const EdgeInsets.symmetric(vertical: 3),  
+                  padding: const EdgeInsets.symmetric(  
+                    horizontal: 14,  
+                    vertical: 10,  
+                  ),  
+                  constraints: BoxConstraints(  
+                    maxWidth:  
+                        MediaQuery.of(context).size.width * 0.75,  
+                  ),  
+                  decoration: BoxDecoration(  
+                    gradient: mine  
+                        ? const LinearGradient(  
+                            colors: [  
+                              Color(0xFF0A84FF),  
+                              Color(0xFF0050E6),  
+                            ],  
+                          )  
+                        : null,  
+                    color: mine  
+                        ? null  
+                        : const Color(0xFF131C2E),  
+                    borderRadius: BorderRadius.only(  
+                      topLeft: const Radius.circular(18),  
+                      topRight: const Radius.circular(18),  
+                      bottomLeft: Radius.circular(mine ? 18 : 4),  
+                      bottomRight: Radius.circular(mine ? 4 : 18),  
+                    ),  
+                  ),  
+                  child: Column(  
+                    crossAxisAlignment: CrossAxisAlignment.start,  
+                    children: [  
+                      if (!mine)  
+                        GestureDetector(  
+                          onTap: () {  
+                            final uid = (m['uid'] ?? '').toString();  
+                            if (uid.isEmpty) return;  
+
+                            Navigator.push(  
+                              context,  
+                              MaterialPageRoute(  
+                                builder: (_) => UserProfile(uid),  
+                              ),  
+                            );  
+                          },  
+                          child: Text(  
+                            (m['name'] ?? '').toString(),  
+                            style: const TextStyle(  
+                              fontSize: 11,  
+                              color: kBlue,  
+                              fontWeight: FontWeight.bold,  
+                            ),  
+                          ),  
+                        ),  
+
+                      GestureDetector(  
+                        onLongPress: () => messageMenu(  
+                          docs[i].id,  
+                          m,  
+                          mine,  
+                        ),  
+                        child: content(m),  
+                      ),  
+
+                      if (m['edited'] == true)  
+                        const Padding(  
+                          padding: EdgeInsets.only(top: 4),  
+                          child: Text(  
+                            'edited',  
+                            style: TextStyle(  
+                              fontSize: 10,  
+                              color: Colors.white54,  
+                              fontStyle: FontStyle.italic,  
+                            ),  
+                          ),  
+                        ),  
+
+                      reactionsRow(m),  
+                    ],  
+                  ),  
+                ),  
+              );  
+            },  
+          );  
+        },  
+      ),  
+    ),  
+
+    // UPLOADING  
+    if (uploading)  
+      const Padding(  
+        padding: EdgeInsets.symmetric(horizontal: 14),  
+        child: Row(  
+          children: [  
+            SizedBox(  
+              width: 16,  
+              height: 16,  
+              child: CircularProgressIndicator(strokeWidth: 2),  
+            ),  
+            SizedBox(width: 10),  
+            Text(  
+              'Uploading...',  
+              style: TextStyle(color: Colors.white60),  
+            ),  
+          ],  
+        ),  
+      ),  
+
+    // MESSAGE INPUT  
+    Padding(  
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),  
+      child: Row(  
+        children: [  
+          Expanded(  
+            child: Container(  
+              decoration: BoxDecoration(  
+                color: kCard,  
+                borderRadius: BorderRadius.circular(30),  
+                border: Border.all(  
+                  color: kBlue.withOpacity(0.6),  
+                ),  
+              ),  
+              child: TextField(  
+                controller: ctrl,  
+                onSubmitted: (_) => send(),  
+                decoration: InputDecoration(  
+                  hintText: 'Message...',  
+                  border: InputBorder.none,  
+                  contentPadding: const EdgeInsets.symmetric(  
+                    horizontal: 18,  
+                    vertical: 14,  
+                  ),  
+                  suffixIcon: IconButton(  
+                    icon: const Icon(  
+                      Icons.attach_file,  
+                      color: kBlue,  
+                    ),  
+                    onPressed: uploading ? null : attachMenu,  
+                  ),  
+                ),  
+              ),  
+            ),  
+          ),  
+
+          const SizedBox(width: 8),  
+
+          GestureDetector(  
+            onTap: uploading ? null : send,  
+            child: Container(  
+              width: 50,  
+              height: 50,  
+              decoration: BoxDecoration(  
+                shape: BoxShape.circle,  
+                gradient: const LinearGradient(  
+                  colors: [  
+                    Color(0xFF00A2FF),  
+                    Color(0xFF0050E6),  
+                  ],  
+                ),  
+                boxShadow: [  
+                  BoxShadow(  
+                    color: kBlue.withOpacity(0.5),  
+                    blurRadius: 12,  
+                  ),  
+                ],  
+              ),  
+              child: const Icon(  
+                Icons.send,  
+                color: Colors.white,  
+              ),  
+            ),  
+          ),  
+        ],  
+      ),  
+    ),  
+  ],  
+);
+
+}
+
+// DISPOSE
+@override
+void dispose() {
+ctrl.dispose();
+super.dispose();
+}
 }
