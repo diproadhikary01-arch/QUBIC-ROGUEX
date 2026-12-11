@@ -12,6 +12,7 @@ import 'update.dart';
 import 'user_profile.dart';
 import 'upload.dart';
 import 'call.dart';
+import 'squad.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -67,6 +68,7 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+    startPresence();
     startCalls();
     WidgetsBinding.instance
         .addPostFrameCallback((_) => checkForUpdate(context));
@@ -180,6 +182,7 @@ class SquadRoom extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(children: const [
       Header('Squad Room', 'Everyone in one place', logo: true),
+      SquadTools(),
       Expanded(child: ChatView('squad_room')),
     ]);
   }
@@ -210,7 +213,9 @@ class Inbox extends StatelessWidget {
               children: docs.map((d) {
                 final u = d.data() as Map<String, dynamic>;
                 final n = (u['name'] ?? '?').toString();
-                final sub = '${u['rank'] ?? ''} ${u['role'] ?? ''}'.trim();
+                final sub = ('${u['rank'] ?? ''} ${u['role'] ?? ''}'.trim() +
+                        (isOnline(u) ? '  • Online' : ''))
+                    .trim();
                 return GestureDetector(
                   onTap: () {
                     final ids = [me, d.id]..sort();
