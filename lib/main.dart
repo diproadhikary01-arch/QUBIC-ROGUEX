@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -250,8 +249,9 @@ class SquadRoom extends StatelessWidget {
           'Everyone in one place',
           logo: true,
         ),
-        SquadTools(),
-        Expanded(child: ChatView('squad_room')),
+        Expanded(
+          child: ChatView('squad_room'),
+        ),
       ],
     );
   }
