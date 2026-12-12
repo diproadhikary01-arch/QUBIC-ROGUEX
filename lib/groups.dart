@@ -13,86 +13,165 @@ class GroupList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final me = FirebaseAuth.instance.currentUser!.uid;
+    final me = FirebaseAuth.instance.currentUser?.uid;
 
-    return StreamBuilder<QuerySnapshot>(
+    if (me == null) {
+      return const SizedBox.shrink();
+    }
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance
           .collection('groups')
           .where('members', arrayContains: me)
           .snapshots(),
-      builder: (c, s) {
-        final docs = s.data?.docs ?? [];
 
-        if (docs.isEmpty) return const SizedBox.shrink();
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Could not load groups',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          );
+        }
+
+        if (!snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.all(12),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        final docs = snapshot.data!.docs;
+
+        if (docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Padding(
-              padding: EdgeInsets.fromLTRB(4, 0, 0, 8),
+              padding: EdgeInsets.fromLTRB(4, 0, 0, 10),
               child: Text(
-                'Private groups',
+                'PRIVATE GROUPS',
                 style: TextStyle(
                   color: Colors.white60,
                   fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  letterSpacing: 1.2,
                 ),
               ),
             ),
 
-            ...docs.map((d) {
-              final g = d.data() as Map<String, dynamic>;
-              final n = (g['name'] ?? 'Group').toString();
-              final count = ((g['members'] as List?) ?? []).length;
+            ...docs.map((doc) {
+              final g = doc.data();
+
+              final name = (g['name'] ?? 'Group').toString();
+
+              final members =
+                  (g['members'] as List?) ?? [];
+
+              final count = members.length;
+
+              final isAdmin = g['admin'] == me;
 
               return GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => GroupChat(d.id, n, g),
-                  ),
-                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => GroupChat(
+                        doc.id,
+                        name,
+                        g,
+                      ),
+                    ),
+                  );
+                },
+
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
+
                   decoration: BoxDecoration(
                     color: kCard,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(20),
+
                     border: Border.all(
                       color: kBlue.withOpacity(0.6),
                     ),
+
+                    boxShadow: [
+                      BoxShadow(
+                        color: kBlue.withOpacity(0.10),
+                        blurRadius: 12,
+                      ),
+                    ],
                   ),
+
                   child: Row(
                     children: [
-                      const CircleAvatar(
-                        backgroundColor: Color(0xFF0F1E36),
-                        child: Icon(
-                          Icons.lock,
+                      Container(
+                        width: 48,
+                        height: 48,
+
+                        decoration: BoxDecoration(
+                          color: kBlue.withOpacity(0.15),
+                          shape: BoxShape.circle,
+                        ),
+
+                        child: const Icon(
+                          Icons.groups,
                           color: kBlue,
-                          size: 20,
+                          size: 25,
                         ),
                       ),
+
                       const SizedBox(width: 14),
 
                       Expanded(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
+
                           children: [
                             Text(
-                              n,
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+
                               style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+
+                            const SizedBox(height: 4),
+
                             Text(
                               '$count members',
                               style: const TextStyle(
                                 color: Colors.white54,
+                                fontSize: 12,
                               ),
                             ),
                           ],
                         ),
                       ),
+
+                      if (isAdmin)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Icons.verified,
+                            color: Color(0xFFFFC107),
+                            size: 18,
+                          ),
+                        ),
 
                       const Icon(
                         Icons.chevron_right,
@@ -128,47 +207,126 @@ class GroupChat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final me = FirebaseAuth.instance.currentUser!.uid;
-    final isAdmin = data['admin'] == me;
+    final me = FirebaseAuth.instance.currentUser?.uid;
 
-    return Scaffold(
-      backgroundColor: kBg,
-
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF06182E),
-        title: Text(
-          name,
-          overflow: TextOverflow.ellipsis,
+    if (me == null) {
+      return const Scaffold(
+        body: Center(
+          child: Text('Please sign in'),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.group,
-              color: kBlue,
+      );
+    }
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: db.collection('groups').doc(id).snapshots(),
+
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Scaffold(
+            body: Center(
+              child: Text('Could not load group'),
             ),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => MembersPage(id, isAdmin),
+          );
+        }
+
+        if (!snapshot.hasData) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        if (!snapshot.data!.exists) {
+          return const Scaffold(
+            body: Center(
+              child: Text('Group no longer exists'),
+            ),
+          );
+        }
+
+        final group = snapshot.data!.data()!;
+
+        final members =
+            List<String>.from(group['members'] ?? []);
+
+        if (!members.contains(me)) {
+          return const Scaffold(
+            body: Center(
+              child: Text('You are not a member of this group'),
+            ),
+          );
+        }
+
+        final isAdmin = group['admin'] == me;
+
+        final groupName =
+            (group['name'] ?? name).toString();
+
+        return Scaffold(
+          backgroundColor: kBg,
+
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF06182E),
+
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
+              children: [
+                Text(
+                  groupName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+
+                Text(
+                  '${members.length} members',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.white54,
+                  ),
+                ),
+              ],
+            ),
+
+            actions: [
+              IconButton(
+                tooltip: 'Group members',
+
+                icon: const Icon(
+                  Icons.group,
+                  color: kBlue,
+                ),
+
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => MembersPage(
+                        id,
+                        isAdmin,
+                      ),
+                    ),
+                  );
+                },
               ),
+            ],
+          ),
+
+          body: SafeArea(
+            child: Column(
+              children: [
+                if (isAdmin)
+                  SquadTools(path: 'groups/$id'),
+
+                Expanded(
+                  child: ChatView('groups/$id'),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
-
-      // ADMIN TOOLS + GROUP CHAT
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (isAdmin)
-              SquadTools(path: 'groups/$id'),
-
-            Expanded(
-              child: ChatView('groups/$id'),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -185,172 +343,560 @@ class MembersPage extends StatelessWidget {
     super.key,
   });
 
+  // ================= ADD MEMBER =================
+
   Future<void> addDialog(
     BuildContext context,
-    List members,
+    List<String> members,
   ) async {
-    final users =
-        await FirebaseFirestore.instance.collection('users').get();
+    try {
+      final users = await db.collection('users').get();
 
-    final candidates =
-        users.docs.where((u) => !members.contains(u.id)).toList();
+      final candidates = users.docs
+          .where((u) => !members.contains(u.id))
+          .toList();
 
-    if (!context.mounted) return;
+      if (!context.mounted) return;
 
-    showModalBottomSheet(
+      await showModalBottomSheet(
+        context: context,
+        backgroundColor: kCard,
+        isScrollControlled: true,
+
+        builder: (sheetContext) {
+          return SafeArea(
+            child: SizedBox(
+              height: 420,
+
+              child: candidates.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Everyone is already in this group',
+                      ),
+                    )
+
+                  : Column(
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.all(16),
+
+                          child: Text(
+                            'ADD MEMBERS',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: kBlue,
+                            ),
+                          ),
+                        ),
+
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: candidates.length,
+
+                            itemBuilder: (context, index) {
+                              final user = candidates[index];
+                              final d = user.data();
+
+                              return ListTile(
+                                leading: const CircleAvatar(
+                                  backgroundColor:
+                                      Color(0xFF0F1E36),
+
+                                  child: Icon(
+                                    Icons.person_add,
+                                    color: kBlue,
+                                  ),
+                                ),
+
+                                title: Text(
+                                  (d['name'] ?? 'Player').toString(),
+                                ),
+
+                                subtitle: Text(
+                                  (d['username'] ?? '').toString(),
+                                ),
+
+                                trailing: const Icon(
+                                  Icons.add_circle_outline,
+                                  color: kBlue,
+                                ),
+
+                                onTap: () async {
+                                  try {
+                                    await db
+                                        .collection('groups')
+                                        .doc(id)
+                                        .update({
+                                      'members':
+                                          FieldValue.arrayUnion([
+                                        user.id,
+                                      ]),
+                                    });
+
+                                    if (sheetContext.mounted) {
+                                      Navigator.pop(sheetContext);
+                                    }
+
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Member added successfully',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Could not add member: $e',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          );
+        },
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not load users: $e'),
+        ),
+      );
+    }
+  }
+
+  // ================= REMOVE MEMBER =================
+
+  Future<void> removeMember(
+    BuildContext context,
+    String uid,
+  ) async {
+    final confirm = await showDialog<bool>(
       context: context,
-      backgroundColor: kCard,
-      builder: (_) => SafeArea(
-        child: candidates.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('Everyone is already in this group'),
-              )
-            : ListView(
-                shrinkWrap: true,
-                children: candidates.map((u) {
-                  final d = u.data();
 
-                  return ListTile(
-                    leading: const Icon(
-                      Icons.person_add,
-                      color: kBlue,
-                    ),
-                    title: Text(
-                      (d['name'] ?? '?').toString(),
-                    ),
-                    onTap: () async {
-                      await FirebaseFirestore.instance
-                          .collection('groups')
-                          .doc(id)
-                          .update({
-                        'members': FieldValue.arrayUnion([u.id]),
-                      });
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove member?'),
 
-                      if (context.mounted) {
-                        Navigator.pop(context);
-                      }
-                    },
-                  );
-                }).toList(),
-              ),
+        content: const Text(
+          'This player will be removed from the group.',
+        ),
+
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+            ),
+
+            onPressed: () => Navigator.pop(ctx, true),
+
+            child: const Text('Remove'),
+          ),
+        ],
       ),
     );
+
+    if (confirm != true) return;
+
+    try {
+      await db.collection('groups').doc(id).update({
+        'members': FieldValue.arrayRemove([uid]),
+      });
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Member removed'),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Remove failed: $e'),
+        ),
+      );
+    }
   }
+
+  // ================= LEAVE GROUP =================
+
+  Future<void> leaveGroup(
+    BuildContext context,
+    String me,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave group?'),
+
+        content: const Text(
+          'Are you sure you want to leave this group?',
+        ),
+
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+            ),
+
+            onPressed: () => Navigator.pop(ctx, true),
+
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await db.collection('groups').doc(id).update({
+        'members': FieldValue.arrayRemove([me]),
+      });
+
+      if (!context.mounted) return;
+
+      Navigator.of(context).popUntil(
+        (route) => route.isFirst,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not leave group: $e'),
+        ),
+      );
+    }
+  }
+
+  // ================= BUILD =================
 
   @override
   Widget build(BuildContext context) {
-    final me = FirebaseAuth.instance.currentUser!.uid;
+    final me = FirebaseAuth.instance.currentUser?.uid;
+
+    if (me == null) {
+      return const Scaffold(
+        body: Center(
+          child: Text('Please sign in'),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: kBg,
 
       appBar: AppBar(
         backgroundColor: const Color(0xFF06182E),
-        title: const Text('Members'),
+
+        title: const Text('Group Members'),
       ),
 
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('groups')
-            .doc(id)
-            .snapshots(),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: db.collection('groups').doc(id).snapshots(),
 
-        builder: (c, s) {
-          if (!s.hasData || !s.data!.exists) {
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('Could not load members'),
+            );
+          }
+
+          if (!snapshot.hasData) {
             return const Center(
               child: CircularProgressIndicator(),
             );
           }
 
-          final g =
-              s.data!.data() as Map<String, dynamic>;
+          if (!snapshot.data!.exists) {
+            return const Center(
+              child: Text('Group not found'),
+            );
+          }
+
+          final g = snapshot.data!.data()!;
 
           final members =
               List<String>.from(g['members'] ?? []);
 
+          final currentAdmin = g['admin'] == me;
+
+          if (!members.contains(me)) {
+            return const Center(
+              child: Text('You are no longer a member'),
+            );
+          }
+
           return ListView(
+            padding: const EdgeInsets.all(12),
+
             children: [
-              if (isAdmin)
-                ListTile(
-                  leading: const Icon(
-                    Icons.add_circle,
-                    color: kBlue,
+              // GROUP INFO
+
+              Container(
+                padding: const EdgeInsets.all(18),
+
+                decoration: BoxDecoration(
+                  color: kCard,
+                  borderRadius: BorderRadius.circular(18),
+
+                  border: Border.all(
+                    color: kBlue.withOpacity(0.5),
                   ),
-                  title: const Text('Add member'),
-                  onTap: () => addDialog(context, members),
                 ),
 
-              ...members.map(
-                (uid) => FutureBuilder<DocumentSnapshot>(
-                  future: FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(uid)
-                      .get(),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.groups,
+                      color: kBlue,
+                      size: 42,
+                    ),
 
-                  builder: (c, us) {
-                    final d =
-                        (us.data?.data()
-                            as Map<String, dynamic>?) ?? {};
+                    const SizedBox(height: 8),
 
-                    return ListTile(
-                      leading: const Icon(
-                        Icons.person,
-                        color: Colors.white70,
+                    Text(
+                      (g['name'] ?? 'Group').toString(),
+
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
                       ),
+                    ),
 
-                      title: Text(
-                        (d['name'] ?? '...').toString(),
+                    const SizedBox(height: 4),
+
+                    Text(
+                      '${members.length} members',
+                      style: const TextStyle(
+                        color: Colors.white54,
                       ),
-
-                      subtitle: uid == g['admin']
-                          ? const Text('Admin')
-                          : null,
-
-                      trailing: (isAdmin && uid != me)
-                          ? IconButton(
-                              icon: const Icon(
-                                Icons.remove_circle,
-                                color: Colors.redAccent,
-                              ),
-
-                              onPressed: () =>
-                                  FirebaseFirestore.instance
-                                      .collection('groups')
-                                      .doc(id)
-                                      .update({
-                                'members':
-                                    FieldValue.arrayRemove([uid]),
-                              }),
-                            )
-                          : null,
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ),
 
-              if (!isAdmin)
-                ListTile(
-                  leading: const Icon(
-                    Icons.exit_to_app,
-                    color: Colors.redAccent,
+              const SizedBox(height: 16),
+
+              // ADD MEMBER
+
+              if (currentAdmin)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+
+                  decoration: BoxDecoration(
+                    color: kCard,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  title: const Text('Leave group'),
 
-                  onTap: () async {
-                    await FirebaseFirestore.instance
-                        .collection('groups')
-                        .doc(id)
-                        .update({
-                      'members': FieldValue.arrayRemove([me]),
-                    });
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.person_add_alt_1,
+                      color: kBlue,
+                    ),
 
-                    if (context.mounted) {
-                      Navigator.of(context).popUntil(
-                        (r) => r.isFirst,
-                      );
-                    }
+                    title: const Text('Add new member'),
+
+                    trailing: const Icon(
+                      Icons.add,
+                      color: kBlue,
+                    ),
+
+                    onTap: () => addDialog(
+                      context,
+                      members,
+                    ),
+                  ),
+                ),
+
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+
+                child: Text(
+                  'MEMBERS',
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+
+              // MEMBER LIST
+
+              ...members.map((uid) {
+                return FutureBuilder<
+                    DocumentSnapshot<Map<String, dynamic>>>(
+                  future: db.collection('users').doc(uid).get(),
+
+                  builder: (context, userSnapshot) {
+                    final user =
+                        userSnapshot.data?.data() ?? {};
+
+                    final name =
+                        (user['name'] ?? 'Player').toString();
+
+                    final username =
+                        (user['username'] ?? '').toString();
+
+                    final photo =
+                        (user['photo'] ?? '').toString();
+
+                    final admin = uid == g['admin'];
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+
+                      decoration: BoxDecoration(
+                        color: kCard,
+                        borderRadius: BorderRadius.circular(16),
+
+                        border: Border.all(
+                          color: admin
+                              ? const Color(0xFFFFC107)
+                              : kBlue.withOpacity(0.25),
+                        ),
+                      ),
+
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              const Color(0xFF0F1E36),
+
+                          backgroundImage:
+                              photo.startsWith('http')
+                                  ? NetworkImage(photo)
+                                      as ImageProvider
+                                  : null,
+
+                          child: photo.startsWith('http')
+                              ? null
+                              : Text(
+                                  name.isEmpty
+                                      ? '?'
+                                      : name[0].toUpperCase(),
+                                ),
+                        ),
+
+                        title: Text(
+                          name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        subtitle: Text(
+                          admin
+                              ? 'GROUP ADMIN'
+                              : username.isNotEmpty
+                                  ? '@$username'
+                                  : 'Member',
+
+                          style: TextStyle(
+                            color: admin
+                                ? const Color(0xFFFFC107)
+                                : Colors.white54,
+
+                            fontSize: 11,
+                          ),
+                        ),
+
+                        trailing:
+                            currentAdmin && uid != me && !admin
+                                ? IconButton(
+                                    tooltip: 'Remove member',
+
+                                    icon: const Icon(
+                                      Icons.person_remove,
+                                      color: Colors.redAccent,
+                                    ),
+
+                                    onPressed: () => removeMember(
+                                      context,
+                                      uid,
+                                    ),
+                                  )
+                                : admin
+                                    ? const Icon(
+                                        Icons.verified,
+                                        color: Color(0xFFFFC107),
+                                      )
+                                    : null,
+                      ),
+                    );
                   },
+                );
+              }),
+
+              const SizedBox(height: 20),
+
+              // LEAVE GROUP
+
+              if (!currentAdmin)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+
+                    side: const BorderSide(
+                      color: Colors.redAccent,
+                    ),
+
+                    padding: const EdgeInsets.all(14),
+                  ),
+
+                  icon: const Icon(Icons.exit_to_app),
+
+                  label: const Text('Leave Group'),
+
+                  onPressed: () => leaveGroup(
+                    context,
+                    me,
+                  ),
+                ),
+
+              if (currentAdmin)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+
+                  child: Text(
+                    'You are the group administrator.',
+                    textAlign: TextAlign.center,
+
+                    style: TextStyle(
+                      color: Color(0xFFFFC107),
+                    ),
+                  ),
                 ),
             ],
           );
@@ -363,99 +909,260 @@ class MembersPage extends StatelessWidget {
 // ================= CREATE GROUP =================
 
 Future<void> createGroupDialog(BuildContext context) async {
-  final me = FirebaseAuth.instance.currentUser!.uid;
+  final me = FirebaseAuth.instance.currentUser?.uid;
+
+  if (me == null) return;
 
   final nameCtrl = TextEditingController();
 
-  final users =
-      await FirebaseFirestore.instance.collection('users').get();
-
-  final others =
-      users.docs.where((u) => u.id != me).toList();
-
   final picked = <String>{};
 
-  if (!context.mounted) return;
+  try {
+    final users = await db.collection('users').get();
 
-  await showDialog(
-    context: context,
+    final others = users.docs
+        .where((u) => u.id != me)
+        .toList();
 
-    builder: (_) => StatefulBuilder(
-      builder: (ctx, setS) => AlertDialog(
-        title: const Text('New private group'),
+    if (!context.mounted) {
+      nameCtrl.dispose();
+      return;
+    }
 
-        content: SizedBox(
-          width: double.maxFinite,
+    await showDialog(
+      context: context,
 
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Group name',
+      builder: (dialogContext) {
+        bool creating = false;
+
+        return StatefulBuilder(
+          builder: (ctx, setS) {
+            return AlertDialog(
+              backgroundColor: kCard,
+
+              title: const Text(
+                'Create Private Group',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
                 ),
               ),
 
-              const SizedBox(height: 10),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: 380,
 
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: nameCtrl,
+                      maxLength: 35,
 
-                  children: others.map((u) {
-                    final d = u.data();
+                      decoration: InputDecoration(
+                        labelText: 'Group name',
+                        hintText: 'Enter group name',
 
-                    return CheckboxListTile(
-                      value: picked.contains(u.id),
+                        prefixIcon: const Icon(
+                          Icons.groups,
+                          color: kBlue,
+                        ),
 
-                      title: Text(
-                        (d['name'] ?? '?').toString(),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+
+                          borderSide: const BorderSide(
+                            color: kBlue,
+                          ),
+                        ),
                       ),
+                    ),
 
-                      onChanged: (v) => setS(() {
-                        v == true
-                            ? picked.add(u.id)
-                            : picked.remove(u.id);
-                      }),
-                    );
-                  }).toList(),
+                    const SizedBox(height: 10),
+
+                    Align(
+                      alignment: Alignment.centerLeft,
+
+                      child: Text(
+                        'SELECT MEMBERS (${picked.length})',
+
+                        style: const TextStyle(
+                          color: kBlue,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Expanded(
+                      child: others.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'No other players available',
+                                style: TextStyle(
+                                  color: Colors.white54,
+                                ),
+                              ),
+                            )
+
+                          : ListView.builder(
+                              itemCount: others.length,
+
+                              itemBuilder: (context, index) {
+                                final user = others[index];
+                                final d = user.data();
+
+                                final selected =
+                                    picked.contains(user.id);
+
+                                return CheckboxListTile(
+                                  dense: true,
+
+                                  activeColor: kBlue,
+
+                                  value: selected,
+
+                                  title: Text(
+                                    (d['name'] ?? 'Player').toString(),
+                                  ),
+
+                                  subtitle: Text(
+                                    (d['username'] ?? '').toString(),
+                                  ),
+
+                                  secondary: const CircleAvatar(
+                                    backgroundColor:
+                                        Color(0xFF0F1E36),
+
+                                    child: Icon(
+                                      Icons.person,
+                                      color: kBlue,
+                                    ),
+                                  ),
+
+                                  onChanged: creating
+                                      ? null
+                                      : (value) {
+                                          setS(() {
+                                            if (value == true) {
+                                              picked.add(user.id);
+                                            } else {
+                                              picked.remove(user.id);
+                                            }
+                                          });
+                                        },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+
+              actions: [
+                TextButton(
+                  onPressed: creating
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+
+                  child: const Text('Cancel'),
+                ),
+
+                FilledButton.icon(
+                  icon: creating
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.add),
+
+                  onPressed: creating
+                      ? null
+                      : () async {
+                          final n = nameCtrl.text.trim();
+
+                          if (n.isEmpty) {
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Please enter a group name',
+                                ),
+                              ),
+                            );
+
+                            return;
+                          }
+
+                          setS(() => creating = true);
+
+                          try {
+                            await db.collection('groups').add({
+                              'name': n,
+                              'admin': me,
+                              'members': [
+                                me,
+                                ...picked,
+                              ],
+                              'time': FieldValue.serverTimestamp(),
+                            });
+
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context)
+                                  .showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Group created successfully!',
+                                  ),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            setS(() => creating = false);
+
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context)
+                                  .showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Group creation failed: $e',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+                        },
+
+                  label: const Text('Create Group'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error: $e'),
         ),
-
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-
-          FilledButton(
-            onPressed: () async {
-              final n = nameCtrl.text.trim();
-
-              if (n.isEmpty) return;
-
-              await FirebaseFirestore.instance
-                  .collection('groups')
-                  .add({
-                'name': n,
-                'admin': me,
-                'members': [me, ...picked],
-                'time': FieldValue.serverTimestamp(),
-              });
-
-              if (ctx.mounted) {
-                Navigator.pop(ctx);
-              }
-            },
-
-            child: const Text('Create'),
-          ),
-        ],
-      ),
-    ),
-  );
+      );
+    }
+  } finally {
+    nameCtrl.dispose();
+  }
 }
