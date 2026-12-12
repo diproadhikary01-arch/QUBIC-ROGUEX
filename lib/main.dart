@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -500,8 +501,6 @@ class _ChatViewState extends State<ChatView> {
   final ctrl = TextEditingController();
   bool uploading = false;
 
-  // MESSAGE COLLECTION
-
   CollectionReference<Map<String, dynamic>> get msgs {
     if (widget.chatId.startsWith('groups/')) {
       final groupId = widget.chatId.substring(7);
@@ -517,8 +516,6 @@ class _ChatViewState extends State<ChatView> {
         .doc(widget.chatId)
         .collection('messages');
   }
-
-  // SEND MESSAGE
 
   Future<void> sendMsg({
     String text = '',
@@ -557,8 +554,6 @@ class _ChatViewState extends State<ChatView> {
     ctrl.clear();
     await sendMsg(text: t);
   }
-
-  // ATTACH FILE
 
   Future<void> attach(String kind) async {
     String? path;
@@ -609,8 +604,6 @@ class _ChatViewState extends State<ChatView> {
     }
   }
 
-  // ATTACH MENU
-
   void attachMenu() {
     Widget item(IconData icon, String label, String kind) {
       return ListTile(
@@ -638,8 +631,6 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
-  // OPEN FILE
-
   Future<void> open(String url) async {
     final uri = Uri.tryParse(url);
     if (uri == null) return;
@@ -657,8 +648,6 @@ class _ChatViewState extends State<ChatView> {
       }
     }
   }
-
-  // CLICKABLE LINKS + ANNOUNCEMENT
 
   Widget linkText(String text, {bool announce = false}) {
     final re = RegExp(
@@ -759,8 +748,6 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
-  // MESSAGE CONTENT
-
   Widget content(Map<String, dynamic> m) {
     final type = (m['type'] ?? 'text').toString();
     final url = (m['url'] ?? '').toString();
@@ -852,8 +839,6 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
-  // EMOJI REACTION
-
   Future<void> react(String id, String emoji) async {
     final me = auth.currentUser?.uid;
     if (me == null) return;
@@ -882,8 +867,6 @@ class _ChatViewState extends State<ChatView> {
       }
     }
   }
-
-  // MESSAGE MENU
 
   void messageMenu(
     String id,
@@ -1042,8 +1025,6 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
-  // REACTIONS DISPLAY
-
   Widget reactionsRow(Map<String, dynamic> m) {
     final reactions = Map<String, dynamic>.from(
       (m['reactions'] as Map?) ?? {},
@@ -1085,8 +1066,6 @@ class _ChatViewState extends State<ChatView> {
       ),
     );
   }
-
-  // CHAT BUILD
 
   @override
   Widget build(BuildContext context) {
@@ -1231,8 +1210,6 @@ class _ChatViewState extends State<ChatView> {
           ),
         ),
 
-        // UPLOADING
-
         if (uploading)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 14),
@@ -1251,8 +1228,6 @@ class _ChatViewState extends State<ChatView> {
               ],
             ),
           ),
-
-        // MESSAGE INPUT
 
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
@@ -1323,8 +1298,6 @@ class _ChatViewState extends State<ChatView> {
       ],
     );
   }
-
-  // DISPOSE
 
   @override
   void dispose() {
