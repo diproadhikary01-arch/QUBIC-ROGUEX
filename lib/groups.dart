@@ -15,16 +15,12 @@ class GroupList extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = FirebaseAuth.instance.currentUser?.uid;
 
-    if (me == null) {
-      return const SizedBox.shrink();
-    }
+    if (me == null) return const SizedBox.shrink();
 
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('groups')
+      stream: db.collection('groups')
           .where('members', arrayContains: me)
           .snapshots(),
-
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return const Padding(
@@ -39,17 +35,13 @@ class GroupList extends StatelessWidget {
         if (!snapshot.hasData) {
           return const Padding(
             padding: EdgeInsets.all(12),
-            child: Center(
-              child: CircularProgressIndicator(),
-            ),
+            child: Center(child: CircularProgressIndicator()),
           );
         }
 
         final docs = snapshot.data!.docs;
 
-        if (docs.isEmpty) {
-          return const SizedBox.shrink();
-        }
+        if (docs.isEmpty) return const SizedBox.shrink();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,17 +58,11 @@ class GroupList extends StatelessWidget {
                 ),
               ),
             ),
-
             ...docs.map((doc) {
               final g = doc.data();
-
               final name = (g['name'] ?? 'Group').toString();
-
-              final members =
-                  (g['members'] as List?) ?? [];
-
+              final members = (g['members'] as List?) ?? [];
               final count = members.length;
-
               final isAdmin = g['admin'] == me;
 
               return GestureDetector(
@@ -92,19 +78,15 @@ class GroupList extends StatelessWidget {
                     ),
                   );
                 },
-
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
-
                   decoration: BoxDecoration(
                     color: kCard,
                     borderRadius: BorderRadius.circular(20),
-
                     border: Border.all(
                       color: kBlue.withOpacity(0.6),
                     ),
-
                     boxShadow: [
                       BoxShadow(
                         color: kBlue.withOpacity(0.10),
@@ -112,46 +94,36 @@ class GroupList extends StatelessWidget {
                       ),
                     ],
                   ),
-
                   child: Row(
                     children: [
                       Container(
                         width: 48,
                         height: 48,
-
                         decoration: BoxDecoration(
                           color: kBlue.withOpacity(0.15),
                           shape: BoxShape.circle,
                         ),
-
                         child: const Icon(
                           Icons.groups,
                           color: kBlue,
                           size: 25,
                         ),
                       ),
-
                       const SizedBox(width: 14),
-
                       Expanded(
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-
                               style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-
                             const SizedBox(height: 4),
-
                             Text(
                               '$count members',
                               style: const TextStyle(
@@ -162,7 +134,6 @@ class GroupList extends StatelessWidget {
                           ],
                         ),
                       ),
-
                       if (isAdmin)
                         const Padding(
                           padding: EdgeInsets.only(right: 8),
@@ -172,7 +143,6 @@ class GroupList extends StatelessWidget {
                             size: 18,
                           ),
                         ),
-
                       const Icon(
                         Icons.chevron_right,
                         color: kBlue,
@@ -182,7 +152,6 @@ class GroupList extends StatelessWidget {
                 ),
               );
             }),
-
             const SizedBox(height: 6),
           ],
         );
@@ -193,7 +162,7 @@ class GroupList extends StatelessWidget {
 
 // ================= GROUP CHAT =================
 
-class GroupChat extends StatelessWidget {
+class GroupChat extends StatefulWidget {
   final String id;
   final String name;
   final Map<String, dynamic> data;
@@ -206,49 +175,109 @@ class GroupChat extends StatelessWidget {
   });
 
   @override
+  State<GroupChat> createState() => _GroupChatState();
+}
+
+class _GroupChatState extends State<GroupChat> {
+
+  // ================= RENAME GROUP =================
+
+  Future<void> rename(String current) async {
+    final c = TextEditingController(text: current);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: kCard,
+        title: const Text('Rename group'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          maxLength: 30,
+          decoration: const InputDecoration(
+            labelText: 'Group name',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    final n = c.text.trim();
+    c.dispose();
+
+    if (ok == true && n.isNotEmpty) {
+      try {
+        await db.collection('groups')
+            .doc(widget.id)
+            .update({'name': n});
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Group name updated successfully'),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Rename failed: $e'),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final me = FirebaseAuth.instance.currentUser?.uid;
 
     if (me == null) {
       return const Scaffold(
-        body: Center(
-          child: Text('Please sign in'),
-        ),
+        body: Center(child: Text('Please sign in')),
       );
     }
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: db.collection('groups').doc(id).snapshots(),
-
+      stream: db.collection('groups')
+          .doc(widget.id)
+          .snapshots(),
       builder: (context, snapshot) {
+
         if (snapshot.hasError) {
           return const Scaffold(
-            body: Center(
-              child: Text('Could not load group'),
-            ),
+            body: Center(child: Text('Could not load group')),
           );
         }
 
         if (!snapshot.hasData) {
           return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
+            body: Center(child: CircularProgressIndicator()),
           );
         }
 
         if (!snapshot.data!.exists) {
           return const Scaffold(
-            body: Center(
-              child: Text('Group no longer exists'),
-            ),
+            body: Center(child: Text('Group no longer exists')),
           );
         }
 
         final group = snapshot.data!.data()!;
 
-        final members =
-            List<String>.from(group['members'] ?? []);
+        final members = List<String>.from(
+          group['members'] ?? [],
+        );
 
         if (!members.contains(me)) {
           return const Scaffold(
@@ -261,49 +290,68 @@ class GroupChat extends StatelessWidget {
         final isAdmin = group['admin'] == me;
 
         final groupName =
-            (group['name'] ?? name).toString();
+            (group['name'] ?? widget.name).toString();
 
         return Scaffold(
           backgroundColor: kBg,
+          resizeToAvoidBottomInset: true,
 
           appBar: AppBar(
             backgroundColor: const Color(0xFF06182E),
+            titleSpacing: 0,
 
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            title: GestureDetector(
+              onTap: isAdmin
+                  ? () => rename(groupName)
+                  : null,
 
-              children: [
-                Text(
-                  groupName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-
-                Text(
-                  '${members.length} members',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Colors.white54,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          groupName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (isAdmin)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 6),
+                          child: Icon(
+                            Icons.edit,
+                            size: 16,
+                            color: kBlue,
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-              ],
+                  Text(
+                    '${members.length} members',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.white54,
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             actions: [
               IconButton(
                 tooltip: 'Group members',
-
                 icon: const Icon(
                   Icons.group,
                   color: kBlue,
                 ),
-
                 onPressed: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => MembersPage(
-                        id,
+                        widget.id,
                         isAdmin,
                       ),
                     ),
@@ -317,10 +365,10 @@ class GroupChat extends StatelessWidget {
             child: Column(
               children: [
                 if (isAdmin)
-                  SquadTools(path: 'groups/$id'),
+                  SquadTools(path: 'groups/${widget.id}'),
 
                 Expanded(
-                  child: ChatView('groups/$id'),
+                  child: ChatView('groups/${widget.id}'),
                 ),
               ],
             ),
@@ -362,24 +410,20 @@ class MembersPage extends StatelessWidget {
         context: context,
         backgroundColor: kCard,
         isScrollControlled: true,
-
         builder: (sheetContext) {
           return SafeArea(
             child: SizedBox(
               height: 420,
-
               child: candidates.isEmpty
                   ? const Center(
                       child: Text(
                         'Everyone is already in this group',
                       ),
                     )
-
                   : Column(
                       children: [
                         const Padding(
                           padding: EdgeInsets.all(16),
-
                           child: Text(
                             'ADD MEMBERS',
                             style: TextStyle(
@@ -389,47 +433,37 @@ class MembersPage extends StatelessWidget {
                             ),
                           ),
                         ),
-
                         Expanded(
                           child: ListView.builder(
                             itemCount: candidates.length,
-
                             itemBuilder: (context, index) {
                               final user = candidates[index];
                               final d = user.data();
 
                               return ListTile(
                                 leading: const CircleAvatar(
-                                  backgroundColor:
-                                      Color(0xFF0F1E36),
-
+                                  backgroundColor: Color(0xFF0F1E36),
                                   child: Icon(
                                     Icons.person_add,
                                     color: kBlue,
                                   ),
                                 ),
-
                                 title: Text(
                                   (d['name'] ?? 'Player').toString(),
                                 ),
-
                                 subtitle: Text(
                                   (d['username'] ?? '').toString(),
                                 ),
-
                                 trailing: const Icon(
                                   Icons.add_circle_outline,
                                   color: kBlue,
                                 ),
-
                                 onTap: () async {
                                   try {
-                                    await db
-                                        .collection('groups')
+                                    await db.collection('groups')
                                         .doc(id)
                                         .update({
-                                      'members':
-                                          FieldValue.arrayUnion([
+                                      'members': FieldValue.arrayUnion([
                                         user.id,
                                       ]),
                                     });
@@ -490,27 +524,21 @@ class MembersPage extends StatelessWidget {
   ) async {
     final confirm = await showDialog<bool>(
       context: context,
-
       builder: (ctx) => AlertDialog(
         title: const Text('Remove member?'),
-
         content: const Text(
           'This player will be removed from the group.',
         ),
-
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
-
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Colors.redAccent,
             ),
-
             onPressed: () => Navigator.pop(ctx, true),
-
             child: const Text('Remove'),
           ),
         ],
@@ -527,17 +555,13 @@ class MembersPage extends StatelessWidget {
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Member removed'),
-        ),
+        const SnackBar(content: Text('Member removed')),
       );
     } catch (e) {
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Remove failed: $e'),
-        ),
+        SnackBar(content: Text('Remove failed: $e')),
       );
     }
   }
@@ -550,27 +574,21 @@ class MembersPage extends StatelessWidget {
   ) async {
     final confirm = await showDialog<bool>(
       context: context,
-
       builder: (ctx) => AlertDialog(
         title: const Text('Leave group?'),
-
         content: const Text(
           'Are you sure you want to leave this group?',
         ),
-
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
-
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Colors.redAccent,
             ),
-
             onPressed: () => Navigator.pop(ctx, true),
-
             child: const Text('Leave'),
           ),
         ],
@@ -608,24 +626,19 @@ class MembersPage extends StatelessWidget {
 
     if (me == null) {
       return const Scaffold(
-        body: Center(
-          child: Text('Please sign in'),
-        ),
+        body: Center(child: Text('Please sign in')),
       );
     }
 
     return Scaffold(
       backgroundColor: kBg,
-
       appBar: AppBar(
         backgroundColor: const Color(0xFF06182E),
-
         title: const Text('Group Members'),
       ),
 
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: db.collection('groups').doc(id).snapshots(),
-
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(
@@ -640,15 +653,14 @@ class MembersPage extends StatelessWidget {
           }
 
           if (!snapshot.data!.exists) {
-            return const Center(
-              child: Text('Group not found'),
-            );
+            return const Center(child: Text('Group not found'));
           }
 
           final g = snapshot.data!.data()!;
 
-          final members =
-              List<String>.from(g['members'] ?? []);
+          final members = List<String>.from(
+            g['members'] ?? [],
+          );
 
           final currentAdmin = g['admin'] == me;
 
@@ -660,22 +672,19 @@ class MembersPage extends StatelessWidget {
 
           return ListView(
             padding: const EdgeInsets.all(12),
-
             children: [
+
               // GROUP INFO
 
               Container(
                 padding: const EdgeInsets.all(18),
-
                 decoration: BoxDecoration(
                   color: kCard,
                   borderRadius: BorderRadius.circular(18),
-
                   border: Border.all(
                     color: kBlue.withOpacity(0.5),
                   ),
                 ),
-
                 child: Column(
                   children: [
                     const Icon(
@@ -683,20 +692,15 @@ class MembersPage extends StatelessWidget {
                       color: kBlue,
                       size: 42,
                     ),
-
                     const SizedBox(height: 8),
-
                     Text(
                       (g['name'] ?? 'Group').toString(),
-
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     const SizedBox(height: 4),
-
                     Text(
                       '${members.length} members',
                       style: const TextStyle(
@@ -714,35 +718,26 @@ class MembersPage extends StatelessWidget {
               if (currentAdmin)
                 Container(
                   margin: const EdgeInsets.only(bottom: 12),
-
                   decoration: BoxDecoration(
                     color: kCard,
                     borderRadius: BorderRadius.circular(14),
                   ),
-
                   child: ListTile(
                     leading: const Icon(
                       Icons.person_add_alt_1,
                       color: kBlue,
                     ),
-
                     title: const Text('Add new member'),
-
                     trailing: const Icon(
                       Icons.add,
                       color: kBlue,
                     ),
-
-                    onTap: () => addDialog(
-                      context,
-                      members,
-                    ),
+                    onTap: () => addDialog(context, members),
                   ),
                 ),
 
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-
                 child: Text(
                   'MEMBERS',
                   style: TextStyle(
@@ -759,10 +754,8 @@ class MembersPage extends StatelessWidget {
                 return FutureBuilder<
                     DocumentSnapshot<Map<String, dynamic>>>(
                   future: db.collection('users').doc(uid).get(),
-
                   builder: (context, userSnapshot) {
-                    final user =
-                        userSnapshot.data?.data() ?? {};
+                    final user = userSnapshot.data?.data() ?? {};
 
                     final name =
                         (user['name'] ?? 'Player').toString();
@@ -777,29 +770,21 @@ class MembersPage extends StatelessWidget {
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 10),
-
                       decoration: BoxDecoration(
                         color: kCard,
                         borderRadius: BorderRadius.circular(16),
-
                         border: Border.all(
                           color: admin
                               ? const Color(0xFFFFC107)
                               : kBlue.withOpacity(0.25),
                         ),
                       ),
-
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor:
-                              const Color(0xFF0F1E36),
-
-                          backgroundImage:
-                              photo.startsWith('http')
-                                  ? NetworkImage(photo)
-                                      as ImageProvider
-                                  : null,
-
+                          backgroundColor: const Color(0xFF0F1E36),
+                          backgroundImage: photo.startsWith('http')
+                              ? NetworkImage(photo)
+                              : null,
                           child: photo.startsWith('http')
                               ? null
                               : Text(
@@ -808,51 +793,43 @@ class MembersPage extends StatelessWidget {
                                       : name[0].toUpperCase(),
                                 ),
                         ),
-
                         title: Text(
                           name,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
                         subtitle: Text(
                           admin
                               ? 'GROUP ADMIN'
                               : username.isNotEmpty
                                   ? '@$username'
                                   : 'Member',
-
                           style: TextStyle(
                             color: admin
                                 ? const Color(0xFFFFC107)
                                 : Colors.white54,
-
                             fontSize: 11,
                           ),
                         ),
-
-                        trailing:
-                            currentAdmin && uid != me && !admin
-                                ? IconButton(
-                                    tooltip: 'Remove member',
-
-                                    icon: const Icon(
-                                      Icons.person_remove,
-                                      color: Colors.redAccent,
-                                    ),
-
-                                    onPressed: () => removeMember(
-                                      context,
-                                      uid,
-                                    ),
+                        trailing: currentAdmin &&
+                                uid != me &&
+                                !admin
+                            ? IconButton(
+                                tooltip: 'Remove member',
+                                icon: const Icon(
+                                  Icons.person_remove,
+                                  color: Colors.redAccent,
+                                ),
+                                onPressed: () =>
+                                    removeMember(context, uid),
+                              )
+                            : admin
+                                ? const Icon(
+                                    Icons.verified,
+                                    color: Color(0xFFFFC107),
                                   )
-                                : admin
-                                    ? const Icon(
-                                        Icons.verified,
-                                        color: Color(0xFFFFC107),
-                                      )
-                                    : null,
+                                : null,
                       ),
                     );
                   },
@@ -867,32 +844,22 @@ class MembersPage extends StatelessWidget {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.redAccent,
-
                     side: const BorderSide(
                       color: Colors.redAccent,
                     ),
-
                     padding: const EdgeInsets.all(14),
                   ),
-
                   icon: const Icon(Icons.exit_to_app),
-
                   label: const Text('Leave Group'),
-
-                  onPressed: () => leaveGroup(
-                    context,
-                    me,
-                  ),
+                  onPressed: () => leaveGroup(context, me),
                 ),
 
               if (currentAdmin)
                 const Padding(
                   padding: EdgeInsets.all(12),
-
                   child: Text(
                     'You are the group administrator.',
                     textAlign: TextAlign.center,
-
                     style: TextStyle(
                       color: Color(0xFFFFC107),
                     ),
@@ -914,7 +881,6 @@ Future<void> createGroupDialog(BuildContext context) async {
   if (me == null) return;
 
   final nameCtrl = TextEditingController();
-
   final picked = <String>{};
 
   try {
@@ -931,7 +897,6 @@ Future<void> createGroupDialog(BuildContext context) async {
 
     await showDialog(
       context: context,
-
       builder: (dialogContext) {
         bool creating = false;
 
@@ -939,40 +904,30 @@ Future<void> createGroupDialog(BuildContext context) async {
           builder: (ctx, setS) {
             return AlertDialog(
               backgroundColor: kCard,
-
               title: const Text(
                 'Create Private Group',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
-
               content: SizedBox(
                 width: double.maxFinite,
                 height: 380,
-
                 child: Column(
                   children: [
                     TextField(
                       controller: nameCtrl,
                       maxLength: 35,
-
                       decoration: InputDecoration(
                         labelText: 'Group name',
                         hintText: 'Enter group name',
-
                         prefixIcon: const Icon(
                           Icons.groups,
                           color: kBlue,
                         ),
-
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-
                           borderSide: const BorderSide(
                             color: kBlue,
                           ),
@@ -984,10 +939,8 @@ Future<void> createGroupDialog(BuildContext context) async {
 
                     Align(
                       alignment: Alignment.centerLeft,
-
                       child: Text(
                         'SELECT MEMBERS (${picked.length})',
-
                         style: const TextStyle(
                           color: kBlue,
                           fontWeight: FontWeight.bold,
@@ -1008,10 +961,8 @@ Future<void> createGroupDialog(BuildContext context) async {
                                 ),
                               ),
                             )
-
                           : ListView.builder(
                               itemCount: others.length,
-
                               itemBuilder: (context, index) {
                                 final user = others[index];
                                 final d = user.data();
@@ -1021,29 +972,21 @@ Future<void> createGroupDialog(BuildContext context) async {
 
                                 return CheckboxListTile(
                                   dense: true,
-
                                   activeColor: kBlue,
-
                                   value: selected,
-
                                   title: Text(
                                     (d['name'] ?? 'Player').toString(),
                                   ),
-
                                   subtitle: Text(
                                     (d['username'] ?? '').toString(),
                                   ),
-
                                   secondary: const CircleAvatar(
-                                    backgroundColor:
-                                        Color(0xFF0F1E36),
-
+                                    backgroundColor: Color(0xFF0F1E36),
                                     child: Icon(
                                       Icons.person,
                                       color: kBlue,
                                     ),
                                   ),
-
                                   onChanged: creating
                                       ? null
                                       : (value) {
@@ -1068,7 +1011,6 @@ Future<void> createGroupDialog(BuildContext context) async {
                   onPressed: creating
                       ? null
                       : () => Navigator.pop(dialogContext),
-
                   child: const Text('Cancel'),
                 ),
 
@@ -1077,7 +1019,6 @@ Future<void> createGroupDialog(BuildContext context) async {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: Colors.white,
@@ -1099,7 +1040,6 @@ Future<void> createGroupDialog(BuildContext context) async {
                                 ),
                               ),
                             );
-
                             return;
                           }
 
@@ -1157,9 +1097,7 @@ Future<void> createGroupDialog(BuildContext context) async {
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-        ),
+        SnackBar(content: Text('Error: $e')),
       );
     }
   } finally {
