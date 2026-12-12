@@ -1,5 +1,6 @@
 
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -24,13 +25,21 @@ final db = FirebaseFirestore.instance;
 const kBlue = Color(0xFF1E90FF);
 const kBg = Color(0xFF050A14);
 const kCard = Color(0xFF0A1220);
+const kGold = Color(0xFFFFC107);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: firebaseOptions);
+
+  await Firebase.initializeApp(
+    options: firebaseOptions,
+  );
+
   await setupCalls();
+
   runApp(const App());
 }
+
+// ================= APP =================
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -49,13 +58,19 @@ class App extends StatelessWidget {
       ),
       home: StreamBuilder<User?>(
         stream: auth.authStateChanges(),
-        builder: (c, s) {
-          if (s.connectionState == ConnectionState.waiting) {
+        builder: (context, snapshot) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
             return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+              body: Center(
+                child: CircularProgressIndicator(),
+              ),
             );
           }
-          return s.data == null ? const LoginScreen() : const Home();
+
+          return snapshot.data == null
+              ? const LoginScreen()
+              : const Home();
         },
       ),
     );
@@ -77,11 +92,14 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+
     startPresence();
     startCalls();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      checkForUpdate(context);
+      if (mounted) {
+        checkForUpdate(context);
+      }
     });
   }
 
@@ -98,38 +116,57 @@ class _HomeState extends State<Home> {
       backgroundColor: kBg,
       body: SafeArea(
         bottom: false,
-        child: pages[i],
+        child: IndexedStack(
+          index: i,
+          children: pages,
+        ),
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: kBlue.withOpacity(0.4)),
+            top: BorderSide(
+              color: kBlue.withOpacity(0.4),
+            ),
           ),
         ),
         child: NavigationBar(
           backgroundColor: const Color(0xFF070D18),
           indicatorColor: kBlue.withOpacity(0.25),
           selectedIndex: i,
-          onDestinationSelected: (v) => setState(() => i = v),
+          onDestinationSelected: (v) {
+            setState(() => i = v);
+          },
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.chat_bubble_outline),
-              selectedIcon: Icon(Icons.chat_bubble, color: kBlue),
+              selectedIcon: Icon(
+                Icons.chat_bubble,
+                color: kBlue,
+              ),
               label: 'Inbox',
             ),
             NavigationDestination(
               icon: Icon(Icons.groups_outlined),
-              selectedIcon: Icon(Icons.groups, color: kBlue),
+              selectedIcon: Icon(
+                Icons.groups,
+                color: kBlue,
+              ),
               label: 'Squad',
             ),
             NavigationDestination(
               icon: Icon(Icons.emoji_events_outlined),
-              selectedIcon: Icon(Icons.emoji_events, color: kBlue),
+              selectedIcon: Icon(
+                Icons.emoji_events,
+                color: kBlue,
+              ),
               label: 'Leaderboard',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person, color: kBlue),
+              selectedIcon: Icon(
+                Icons.person,
+                color: kBlue,
+              ),
               label: 'Profile',
             ),
           ],
@@ -156,15 +193,25 @@ class Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      padding: const EdgeInsets.fromLTRB(
+        18,
+        14,
+        18,
+        14,
+      ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF06182E), kBg],
+          colors: [
+            Color(0xFF06182E),
+            kBg,
+          ],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
         border: Border(
-          bottom: BorderSide(color: kBlue.withOpacity(0.25)),
+          bottom: BorderSide(
+            color: kBlue.withOpacity(0.25),
+          ),
         ),
       ),
       child: Row(
@@ -178,7 +225,10 @@ class Header extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.black,
-                border: Border.all(color: kBlue, width: 2),
+                border: Border.all(
+                  color: kBlue,
+                  width: 2,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: kBlue.withOpacity(0.5),
@@ -187,7 +237,16 @@ class Header extends StatelessWidget {
                 ],
               ),
               child: ClipOval(
-                child: Image.asset('assets/icon.png'),
+                child: Image.asset(
+                  'assets/icon.png',
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) {
+                    return const Icon(
+                      Icons.shield,
+                      color: kBlue,
+                    );
+                  },
+                ),
               ),
             ),
           Expanded(
@@ -219,24 +278,42 @@ class Header extends StatelessWidget {
 
 // ================= AVATAR =================
 
-Widget avatar(Map<String, dynamic> u, String n, {double r = 24}) {
+Widget avatar(
+  Map<String, dynamic> u,
+  String n, {
+  double r = 24,
+}) {
   final photo = (u['photo'] ?? '').toString();
+
+  ImageProvider? image;
+
+  if (photo.isNotEmpty) {
+    try {
+      image = MemoryImage(base64Decode(photo));
+    } catch (_) {
+      image = null;
+    }
+  }
 
   return Container(
     padding: const EdgeInsets.all(2),
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      border: Border.all(color: kBlue, width: 1.5),
+      border: Border.all(
+        color: kBlue,
+        width: 1.5,
+      ),
     ),
     child: CircleAvatar(
       radius: r,
       backgroundColor: const Color(0xFF0F1E36),
-      backgroundImage:
-          photo.isEmpty ? null : MemoryImage(base64Decode(photo)),
-      child: photo.isEmpty
+      backgroundImage: image,
+      child: image == null
           ? Text(
               n.isEmpty ? '?' : n[0].toUpperCase(),
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+              ),
             )
           : null,
     ),
@@ -272,42 +349,59 @@ class Inbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final me = auth.currentUser!.uid;
+    final me = auth.currentUser?.uid;
+
+    if (me == null) {
+      return const Center(
+        child: Text('Please sign in'),
+      );
+    }
 
     return Column(
       children: [
-        const Header('Inbox', 'Message your squadmates'),
+        const Header(
+          'Inbox',
+          'Message your squadmates',
+        ),
 
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+          padding: const EdgeInsets.fromLTRB(
+            14,
+            10,
+            14,
+            0,
+          ),
           child: SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
               icon: const Icon(Icons.group_add),
               label: const Text('New private group'),
-              onPressed: () => createGroupDialog(context),
+              onPressed: () {
+                createGroupDialog(context);
+              },
             ),
           ),
         ),
 
         Expanded(
-          child: StreamBuilder<QuerySnapshot>(
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: db.collection('users').snapshots(),
-            builder: (c, s) {
-              if (s.hasError) {
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
                 return const Center(
                   child: Text('Could not load inbox'),
                 );
               }
 
-              if (!s.hasData) {
+              if (!snapshot.hasData) {
                 return const Center(
                   child: CircularProgressIndicator(),
                 );
               }
 
-              final docs =
-                  s.data!.docs.where((d) => d.id != me).toList();
+              final docs = snapshot.data!.docs
+                  .where((d) => d.id != me)
+                  .toList();
 
               return ListView(
                 padding: const EdgeInsets.all(14),
@@ -320,18 +414,23 @@ class Inbox extends StatelessWidget {
                       child: Center(
                         child: Text(
                           'No players yet. Ask your squad to register.',
-                          style: TextStyle(color: Colors.white60),
+                          style: TextStyle(
+                            color: Colors.white60,
+                          ),
                         ),
                       ),
                     ),
 
                   ...docs.map((d) {
-                    final u = d.data() as Map<String, dynamic>;
+                    final u = d.data();
                     final n = (u['name'] ?? '?').toString();
 
                     final sub =
-                        ('${u['rank'] ?? ''} ${u['role'] ?? ''}'.trim() +
-                                (isOnline(u) ? '  • Online' : ''))
+                        ('${u['rank'] ?? ''} ${u['role'] ?? ''}'
+                                .trim() +
+                            (isOnline(u)
+                                ? '  • Online'
+                                : ''))
                             .trim();
 
                     return GestureDetector(
@@ -350,11 +449,14 @@ class Inbox extends StatelessWidget {
                         );
                       },
                       child: Container(
-                        margin: const EdgeInsets.only(bottom: 12),
+                        margin: const EdgeInsets.only(
+                          bottom: 12,
+                        ),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: kCard,
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius:
+                              BorderRadius.circular(22),
                           border: Border.all(
                             color: kBlue.withOpacity(0.6),
                           ),
@@ -368,12 +470,15 @@ class Inbox extends StatelessWidget {
                         child: Row(
                           children: [
                             GestureDetector(
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => UserProfile(d.id),
-                                ),
-                              ),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        UserProfile(d.id),
+                                  ),
+                                );
+                              },
                               child: avatar(u, n),
                             ),
                             const SizedBox(width: 14),
@@ -386,7 +491,8 @@ class Inbox extends StatelessWidget {
                                     n,
                                     style: const TextStyle(
                                       fontSize: 17,
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight:
+                                          FontWeight.bold,
                                     ),
                                   ),
                                   if (sub.isNotEmpty)
@@ -434,8 +540,14 @@ class PrivateChat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final otherUid =
-        chatId.split('_').firstWhere((x) => x != auth.currentUser!.uid);
+    final currentUid = auth.currentUser?.uid ?? '';
+
+    final otherUid = chatId
+        .split('_')
+        .firstWhere(
+          (x) => x != currentUid,
+          orElse: () => '',
+        );
 
     return Scaffold(
       backgroundColor: kBg,
@@ -446,12 +558,14 @@ class PrivateChat extends StatelessWidget {
         title: Row(
           children: [
             GestureDetector(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => UserProfile(otherUid),
-                ),
-              ),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => UserProfile(otherUid),
+                  ),
+                );
+              },
               child: avatar(user, name, r: 18),
             ),
             const SizedBox(width: 10),
@@ -459,7 +573,9 @@ class PrivateChat extends StatelessWidget {
               child: Text(
                 name,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -483,10 +599,17 @@ class ImageViewer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.transparent),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+      ),
       body: Center(
         child: InteractiveViewer(
-          child: Image.network(url),
+          child: Image.network(
+            url,
+            errorBuilder: (_, __, ___) {
+              return const Text('Image unavailable');
+            },
+          ),
         ),
       ),
     );
@@ -506,7 +629,9 @@ class ChatView extends StatefulWidget {
 
 class _ChatViewState extends State<ChatView> {
   final ctrl = TextEditingController();
+
   bool uploading = false;
+  bool sending = false;
 
   CollectionReference<Map<String, dynamic>> get msgs {
     if (widget.chatId.startsWith('groups/')) {
@@ -524,6 +649,66 @@ class _ChatViewState extends State<ChatView> {
         .collection('messages');
   }
 
+  // ================= MENTION SYSTEM =================
+
+  Future<List<String>> findMentionedUsers(
+    String text,
+  ) async {
+    final currentUid = auth.currentUser?.uid;
+
+    if (currentUid == null || text.isEmpty) {
+      return [];
+    }
+
+    final users = await db.collection('users').get();
+
+    final mentioned = <String>[];
+
+    for (final doc in users.docs) {
+      if (doc.id == currentUid) continue;
+
+      final data = doc.data();
+
+      final name = (data['name'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase()
+          .replaceAll(RegExp(r'\s+'), '_');
+
+      final username = (data['username'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase()
+          .replaceAll('@', '');
+
+      final message = text.toLowerCase();
+
+      bool matched = false;
+
+      for (final value in [name, username]) {
+        if (value.isEmpty) continue;
+
+        final pattern = RegExp(
+          '@${RegExp.escape(value)}(?![a-z0-9_])',
+          caseSensitive: false,
+        );
+
+        if (pattern.hasMatch(message)) {
+          matched = true;
+          break;
+        }
+      }
+
+      if (matched) {
+        mentioned.add(doc.id);
+      }
+    }
+
+    return mentioned;
+  }
+
+  // ================= SEND MESSAGE =================
+
   Future<void> sendMsg({
     String text = '',
     String type = 'text',
@@ -532,9 +717,14 @@ class _ChatViewState extends State<ChatView> {
     bool announce = false,
   }) async {
     final u = auth.currentUser;
+
     if (u == null) return;
 
     try {
+      final mentions = text.isEmpty
+          ? <String>[]
+          : await findMentionedUsers(text);
+
       await msgs.add({
         'text': text,
         'type': type,
@@ -544,23 +734,40 @@ class _ChatViewState extends State<ChatView> {
         'name': u.displayName ?? 'Player',
         'time': FieldValue.serverTimestamp(),
         'announce': announce,
+        'mentions': mentions,
       });
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Message failed: $e')),
+        SnackBar(
+          content: Text('Message failed: $e'),
+        ),
       );
     }
   }
 
   Future<void> send() async {
     final t = ctrl.text.trim();
-    if (t.isEmpty || uploading) return;
 
-    ctrl.clear();
-    await sendMsg(text: t);
+    if (t.isEmpty || uploading || sending) return;
+
+    setState(() => sending = true);
+
+    try {
+      await sendMsg(text: t);
+
+      if (mounted) {
+        ctrl.clear();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => sending = false);
+      }
+    }
   }
+
+  // ================= ATTACHMENTS =================
 
   Future<void> attach(String kind) async {
     String? path;
@@ -591,7 +798,10 @@ class _ChatViewState extends State<ChatView> {
 
       setState(() => uploading = true);
 
-      final url = await uploadFile(path, name ?? 'file');
+      final url = await uploadFile(
+        path,
+        name ?? 'file',
+      );
 
       await sendMsg(
         type: kind == 'camera' ? 'image' : kind,
@@ -601,7 +811,9 @@ class _ChatViewState extends State<ChatView> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send: $e')),
+          SnackBar(
+            content: Text('Could not send: $e'),
+          ),
         );
       }
     } finally {
@@ -612,7 +824,11 @@ class _ChatViewState extends State<ChatView> {
   }
 
   void attachMenu() {
-    Widget item(IconData icon, String label, String kind) {
+    Widget item(
+      IconData icon,
+      String label,
+      String kind,
+    ) {
       return ListTile(
         leading: Icon(icon, color: kBlue),
         title: Text(label),
@@ -626,85 +842,120 @@ class _ChatViewState extends State<ChatView> {
     showModalBottomSheet(
       context: context,
       backgroundColor: kCard,
-      builder: (_) => SafeArea(
-        child: Wrap(
-          children: [
-            item(Icons.photo, 'Photo', 'image'),
-            item(Icons.photo_camera, 'Camera', 'camera'),
-            item(Icons.videocam, 'Video', 'video'),
-          ],
-        ),
-      ),
+      builder: (_) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              item(Icons.photo, 'Photo', 'image'),
+              item(Icons.photo_camera, 'Camera', 'camera'),
+              item(Icons.videocam, 'Video', 'video'),
+            ],
+          ),
+        );
+      },
     );
   }
 
+  // ================= OPEN LINK =================
+
   Future<void> open(String url) async {
     final uri = Uri.tryParse(url);
+
     if (uri == null) return;
 
     try {
-      await launchUrl(
+      final launched = await launchUrl(
         uri,
         mode: LaunchMode.externalApplication,
       );
+
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open link'),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open file: $e')),
+          SnackBar(
+            content: Text('Could not open file: $e'),
+          ),
         );
       }
     }
   }
 
-  Widget linkText(String text, {bool announce = false}) {
+  // ================= LINK + MENTION TEXT =================
+
+  Widget linkText(
+    String text, {
+    bool announce = false,
+  }) {
     final re = RegExp(
-      r'((https?:\/\/|www\.)[^\s]+)',
+      r'((https?:\/\/|www\.)[^\s]+)|(@[^\s@]+)',
       caseSensitive: false,
     );
 
     final spans = <InlineSpan>[];
+
     int last = 0;
 
     for (final m in re.allMatches(text)) {
       if (m.start > last) {
-        spans.add(TextSpan(text: text.substring(last, m.start)));
+        spans.add(
+          TextSpan(
+            text: text.substring(last, m.start),
+          ),
+        );
       }
 
       final raw = m.group(0)!;
-      final url = raw.startsWith('http') ? raw : 'https://$raw';
 
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.baseline,
-          baseline: TextBaseline.alphabetic,
-          child: GestureDetector(
-            onTap: () async {
-              final uri = Uri.tryParse(url);
+      if (raw.startsWith('@')) {
+        spans.add(
+          TextSpan(
+            text: raw.replaceAll('_', ' '),
+            style: const TextStyle(
+              color: kGold,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        );
+      } else {
+        final url = raw.startsWith('http')
+            ? raw
+            : 'https://$raw';
 
-              if (uri != null) {
-                await launchUrl(
-                  uri,
-                  mode: LaunchMode.externalApplication,
-                );
-              }
-            },
-            child: Text(
-              raw,
-              style: const TextStyle(
-                color: Color(0xFF7CC4FF),
-                decoration: TextDecoration.underline,
-                fontSize: 15,
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: GestureDetector(
+              onTap: () => open(url),
+              child: Text(
+                raw,
+                style: const TextStyle(
+                  color: Color(0xFF7CC4FF),
+                  decoration: TextDecoration.underline,
+                  fontSize: 15,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
+      }
 
       last = m.end;
     }
 
     if (last < text.length) {
-      spans.add(TextSpan(text: text.substring(last)));
+      spans.add(
+        TextSpan(
+          text: text.substring(last),
+        ),
+      );
     }
 
     final body = Text.rich(
@@ -720,7 +971,7 @@ class _ChatViewState extends State<ChatView> {
         color: Colors.black26,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFFFC107),
+          color: kGold,
           width: 1.2,
         ),
       ),
@@ -732,14 +983,14 @@ class _ChatViewState extends State<ChatView> {
             children: [
               Icon(
                 Icons.campaign,
-                color: Color(0xFFFFC107),
+                color: kGold,
                 size: 18,
               ),
               SizedBox(width: 6),
               Text(
                 'ANNOUNCEMENT',
                 style: TextStyle(
-                  color: Color(0xFFFFC107),
+                  color: kGold,
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
                 ),
@@ -753,6 +1004,8 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
+  // ================= MESSAGE CONTENT =================
+
   Widget content(Map<String, dynamic> m) {
     final type = (m['type'] ?? 'text').toString();
     final url = (m['url'] ?? '').toString();
@@ -764,35 +1017,40 @@ class _ChatViewState extends State<ChatView> {
     if (type == 'image' && url.isNotEmpty) {
       children.add(
         GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ImageViewer(url),
-            ),
-          ),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ImageViewer(url),
+              ),
+            );
+          },
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Image.network(
               url,
               width: 220,
               fit: BoxFit.cover,
-              loadingBuilder: (c, w, p) => p == null
-                  ? w
-                  : const SizedBox(
-                      width: 220,
-                      height: 140,
-                      child: Center(
-                        child: CircularProgressIndicator(),
-                      ),
-                    ),
-              errorBuilder: (_, __, ___) => const Text(
-                'Image unavailable',
-              ),
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+
+                return const SizedBox(
+                  width: 220,
+                  height: 140,
+                  child: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              },
+              errorBuilder: (_, __, ___) {
+                return const Text('Image unavailable');
+              },
             ),
           ),
         ),
       );
-    } else if ((type == 'video' || type == 'file') &&
+    } else if (
+        (type == 'video' || type == 'file') &&
         url.isNotEmpty) {
       children.add(
         GestureDetector(
@@ -844,12 +1102,19 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
-  Future<void> react(String id, String emoji) async {
+  // ================= REACTIONS =================
+
+  Future<void> react(
+    String id,
+    String emoji,
+  ) async {
     final me = auth.currentUser?.uid;
+
     if (me == null) return;
 
     try {
       final ref = msgs.doc(id);
+
       final doc = await ref.get();
 
       if (!doc.exists) return;
@@ -862,16 +1127,22 @@ class _ChatViewState extends State<ChatView> {
 
       await ref.update({
         'reactions.$me':
-            current == emoji ? FieldValue.delete() : emoji,
+            current == emoji
+                ? FieldValue.delete()
+                : emoji,
       });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Reaction failed: $e')),
+          SnackBar(
+            content: Text('Reaction failed: $e'),
+          ),
         );
       }
     }
   }
+
+  // ================= MESSAGE MENU =================
 
   void messageMenu(
     String id,
@@ -879,156 +1150,193 @@ class _ChatViewState extends State<ChatView> {
     bool mine,
   ) {
     final isText = (m['type'] ?? 'text') == 'text';
+
     final ref = msgs.doc(id);
 
-    const emojis = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+    const emojis = [
+      '👍',
+      '❤️',
+      '😂',
+      '😮',
+      '😢',
+      '🔥',
+    ];
 
     showModalBottomSheet(
       context: context,
       backgroundColor: kCard,
-      builder: (_) => SafeArea(
-        child: Wrap(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: emojis.map((emoji) {
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context);
-                      react(id, emoji);
-                    },
-                    child: Text(
-                      emoji,
-                      style: const TextStyle(fontSize: 30),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-
-            if (mine && isText)
-              ListTile(
-                leading: const Icon(Icons.edit, color: kBlue),
-                title: const Text('Edit'),
-                onTap: () {
-                  Navigator.pop(context);
-
-                  final c = TextEditingController(
-                    text: (m['text'] ?? '').toString(),
-                  );
-
-                  showDialog(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: const Text('Edit message'),
-                      content: TextField(
-                        controller: c,
-                        maxLines: null,
-                        autofocus: true,
-                        decoration: const InputDecoration(
-                          hintText: 'Edit your message...',
+      builder: (_) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                ),
+                child: Row(
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceEvenly,
+                  children: emojis.map((emoji) {
+                    return GestureDetector(
+                      onTap: () {
+                        Navigator.pop(context);
+                        react(id, emoji);
+                      },
+                      child: Text(
+                        emoji,
+                        style: const TextStyle(
+                          fontSize: 30,
                         ),
                       ),
-                      actions: [
-                        TextButton(
-                          onPressed: () =>
-                              Navigator.pop(dialogContext),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton(
-                          onPressed: () async {
-                            final t = c.text.trim();
-                            if (t.isEmpty) return;
-
-                            try {
-                              await ref.update({
-                                'text': t,
-                                'edited': true,
-                              });
-
-                              if (dialogContext.mounted) {
-                                Navigator.pop(dialogContext);
-                              }
-                            } catch (e) {
-                              if (mounted) {
-                                ScaffoldMessenger.of(context)
-                                    .showSnackBar(
-                                  SnackBar(
-                                    content: Text('Edit failed: $e'),
-                                  ),
-                                );
-                              }
-                            }
-                          },
-                          child: const Text('Save'),
-                        ),
-                      ],
-                    ),
-                  ).whenComplete(c.dispose);
-                },
+                    );
+                  }).toList(),
+                ),
               ),
 
-            if (mine)
-              ListTile(
-                leading: const Icon(
-                  Icons.delete,
-                  color: Colors.redAccent,
-                ),
-                title: const Text(
-                  'Unsend (delete for everyone)',
-                ),
-                onTap: () {
-                  Navigator.pop(context);
+              if (mine && isText)
+                ListTile(
+                  leading: const Icon(
+                    Icons.edit,
+                    color: kBlue,
+                  ),
+                  title: const Text('Edit'),
+                  onTap: () {
+                    Navigator.pop(context);
 
-                  showDialog(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: const Text('Delete this message?'),
-                      content: const Text(
-                        'It will be removed for everyone.',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () =>
-                              Navigator.pop(dialogContext),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.redAccent,
+                    final c = TextEditingController(
+                      text: (m['text'] ?? '').toString(),
+                    );
+
+                    showDialog(
+                      context: context,
+                      builder: (dialogContext) {
+                        return AlertDialog(
+                          title: const Text('Edit message'),
+                          content: TextField(
+                            controller: c,
+                            maxLines: null,
+                            autofocus: true,
+                            decoration: const InputDecoration(
+                              hintText: 'Edit your message...',
+                            ),
                           ),
-                          onPressed: () async {
-                            try {
-                              await ref.delete();
-
-                              if (dialogContext.mounted) {
+                          actions: [
+                            TextButton(
+                              onPressed: () {
                                 Navigator.pop(dialogContext);
-                              }
-                            } catch (e) {
-                              if (mounted) {
-                                ScaffoldMessenger.of(context)
-                                    .showSnackBar(
-                                  SnackBar(
-                                    content: Text('Delete failed: $e'),
-                                  ),
-                                );
-                              }
-                            }
-                          },
-                          child: const Text('Delete'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
-      ),
+                              },
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () async {
+                                final t = c.text.trim();
+
+                                if (t.isEmpty) return;
+
+                                try {
+                                  final mentions =
+                                      await findMentionedUsers(t);
+
+                                  await ref.update({
+                                    'text': t,
+                                    'mentions': mentions,
+                                    'edited': true,
+                                  });
+
+                                  if (dialogContext.mounted) {
+                                    Navigator.pop(dialogContext);
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Edit failed: $e',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                              child: const Text('Save'),
+                            ),
+                          ],
+                        );
+                      },
+                    ).whenComplete(c.dispose);
+                  },
+                ),
+
+              if (mine)
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete,
+                    color: Colors.redAccent,
+                  ),
+                  title: const Text(
+                    'Unsend (delete for everyone)',
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+
+                    showDialog(
+                      context: context,
+                      builder: (dialogContext) {
+                        return AlertDialog(
+                          title: const Text(
+                            'Delete this message?',
+                          ),
+                          content: const Text(
+                            'It will be removed for everyone.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () {
+                                Navigator.pop(dialogContext);
+                              },
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.redAccent,
+                              ),
+                              onPressed: () async {
+                                try {
+                                  await ref.delete();
+
+                                  if (dialogContext.mounted) {
+                                    Navigator.pop(dialogContext);
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Delete failed: $e',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                              child: const Text('Delete'),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
+
+  // ================= REACTIONS ROW =================
 
   Widget reactionsRow(Map<String, dynamic> m) {
     final reactions = Map<String, dynamic>.from(
@@ -1043,6 +1351,7 @@ class _ChatViewState extends State<ChatView> {
 
     for (final emoji in reactions.values) {
       final e = emoji.toString();
+
       counts[e] = (counts[e] ?? 0) + 1;
     }
 
@@ -1060,11 +1369,15 @@ class _ChatViewState extends State<ChatView> {
             decoration: BoxDecoration(
               color: Colors.black38,
               borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: Colors.white12),
+              border: Border.all(
+                color: Colors.white12,
+              ),
             ),
             child: Text(
               '${e.key} ${e.value}',
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(
+                fontSize: 12,
+              ),
             ),
           );
         }).toList(),
@@ -1072,42 +1385,49 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
+  // ================= CHAT UI =================
+
   @override
   Widget build(BuildContext context) {
     final me = auth.currentUser?.uid;
 
     if (me == null) {
-      return const Center(child: Text('Please sign in'));
+      return const Center(
+        child: Text('Please sign in'),
+      );
     }
 
     return Column(
       children: [
         Expanded(
-          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          child: StreamBuilder<
+              QuerySnapshot<Map<String, dynamic>>>(
             stream: msgs
                 .orderBy('time', descending: true)
                 .limit(100)
                 .snapshots(),
-            builder: (c, s) {
-              if (s.hasError) {
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
                 return const Center(
                   child: Text('Could not load messages'),
                 );
               }
 
-              if (!s.hasData) {
+              if (!snapshot.hasData) {
                 return const Center(
                   child: CircularProgressIndicator(),
                 );
               }
 
-              final docs = s.data!.docs;
+              final docs = snapshot.data!.docs;
 
               if (docs.isEmpty) {
                 return const Center(
                   child: Text(
                     'No messages yet. Say hi!',
-                    style: TextStyle(color: Colors.white54),
+                    style: TextStyle(
+                      color: Colors.white54,
+                    ),
                   ),
                 );
               }
@@ -1116,23 +1436,33 @@ class _ChatViewState extends State<ChatView> {
                 reverse: true,
                 padding: const EdgeInsets.all(10),
                 itemCount: docs.length,
-                itemBuilder: (c, i) {
+                itemBuilder: (context, i) {
                   final m = docs[i].data();
+
                   final mine = m['uid'] == me;
+
+                  final mentions =
+                      (m['mentions'] as List?) ?? [];
+
+                  final isMentioned =
+                      mentions.contains(me);
 
                   return Align(
                     alignment: mine
                         ? Alignment.centerRight
                         : Alignment.centerLeft,
                     child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      margin: const EdgeInsets.symmetric(
+                        vertical: 3,
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 10,
                       ),
                       constraints: BoxConstraints(
                         maxWidth:
-                            MediaQuery.of(context).size.width * 0.75,
+                            MediaQuery.of(context).size.width *
+                                0.75,
                       ),
                       decoration: BoxDecoration(
                         gradient: mine
@@ -1146,29 +1476,40 @@ class _ChatViewState extends State<ChatView> {
                         color: mine
                             ? null
                             : const Color(0xFF131C2E),
+                        border: isMentioned
+                            ? Border.all(
+                                color: kGold,
+                                width: 1.5,
+                              )
+                            : null,
                         borderRadius: BorderRadius.only(
                           topLeft: const Radius.circular(18),
                           topRight: const Radius.circular(18),
-                          bottomLeft:
-                              Radius.circular(mine ? 18 : 4),
-                          bottomRight:
-                              Radius.circular(mine ? 4 : 18),
+                          bottomLeft: Radius.circular(
+                            mine ? 18 : 4,
+                          ),
+                          bottomRight: Radius.circular(
+                            mine ? 4 : 18,
+                          ),
                         ),
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
                         children: [
                           if (!mine)
                             GestureDetector(
                               onTap: () {
                                 final uid =
                                     (m['uid'] ?? '').toString();
+
                                 if (uid.isEmpty) return;
 
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => UserProfile(uid),
+                                    builder: (_) =>
+                                        UserProfile(uid),
                                   ),
                                 );
                               },
@@ -1183,11 +1524,13 @@ class _ChatViewState extends State<ChatView> {
                             ),
 
                           GestureDetector(
-                            onLongPress: () => messageMenu(
-                              docs[i].id,
-                              m,
-                              mine,
-                            ),
+                            onLongPress: () {
+                              messageMenu(
+                                docs[i].id,
+                                m,
+                                mine,
+                              );
+                            },
                             child: content(m),
                           ),
 
@@ -1217,25 +1560,36 @@ class _ChatViewState extends State<ChatView> {
 
         if (uploading)
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 14),
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+            ),
             child: Row(
               children: [
                 SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                  ),
                 ),
                 SizedBox(width: 10),
                 Text(
                   'Uploading...',
-                  style: TextStyle(color: Colors.white60),
+                  style: TextStyle(
+                    color: Colors.white60,
+                  ),
                 ),
               ],
             ),
           ),
 
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+          padding: const EdgeInsets.fromLTRB(
+            10,
+            6,
+            10,
+            10,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -1253,7 +1607,8 @@ class _ChatViewState extends State<ChatView> {
                     decoration: InputDecoration(
                       hintText: 'Message...',
                       border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
+                      contentPadding:
+                          const EdgeInsets.symmetric(
                         horizontal: 18,
                         vertical: 14,
                       ),
@@ -1262,7 +1617,8 @@ class _ChatViewState extends State<ChatView> {
                           Icons.attach_file,
                           color: kBlue,
                         ),
-                        onPressed: uploading ? null : attachMenu,
+                        onPressed:
+                            uploading ? null : attachMenu,
                       ),
                     ),
                   ),
@@ -1272,7 +1628,7 @@ class _ChatViewState extends State<ChatView> {
               const SizedBox(width: 8),
 
               GestureDetector(
-                onTap: uploading ? null : send,
+                onTap: (uploading || sending) ? null : send,
                 child: Container(
                   width: 50,
                   height: 50,
@@ -1291,10 +1647,18 @@ class _ChatViewState extends State<ChatView> {
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.send,
-                    color: Colors.white,
-                  ),
+                  child: sending
+                      ? const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.send,
+                          color: Colors.white,
+                        ),
                 ),
               ),
             ],
