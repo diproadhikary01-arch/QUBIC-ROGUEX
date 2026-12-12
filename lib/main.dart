@@ -16,6 +16,7 @@ import 'upload.dart';
 import 'call.dart';
 import 'squad.dart';
 import 'groups.dart';
+import 'leaderboard.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -89,6 +90,7 @@ class _HomeState extends State<Home> {
     final pages = [
       const Inbox(),
       const SquadRoom(),
+      const Leaderboard(),
       const Profile(),
     ];
 
@@ -119,6 +121,11 @@ class _HomeState extends State<Home> {
               icon: Icon(Icons.groups_outlined),
               selectedIcon: Icon(Icons.groups, color: kBlue),
               label: 'Squad',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.emoji_events_outlined),
+              selectedIcon: Icon(Icons.emoji_events, color: kBlue),
+              label: 'Leaderboard',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),
@@ -660,9 +667,7 @@ class _ChatViewState extends State<ChatView> {
 
     for (final m in re.allMatches(text)) {
       if (m.start > last) {
-        spans.add(
-          TextSpan(text: text.substring(last, m.start)),
-        );
+        spans.add(TextSpan(text: text.substring(last, m.start)));
       }
 
       final raw = m.group(0)!;
