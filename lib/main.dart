@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -18,6 +17,7 @@ import 'call.dart';
 import 'squad.dart';
 import 'groups.dart';
 import 'leaderboard.dart';
+import 'notify.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -35,6 +35,8 @@ void main() async {
   );
 
   await setupCalls();
+
+  await initNotifications();
 
   runApp(const App());
 }
@@ -95,6 +97,7 @@ class _HomeState extends State<Home> {
 
     startPresence();
     startCalls();
+    startNotifications();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -173,6 +176,12 @@ class _HomeState extends State<Home> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    stopNotifications();
+    super.dispose();
   }
 }
 
