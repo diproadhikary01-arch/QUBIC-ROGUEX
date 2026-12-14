@@ -25,12 +25,14 @@ jobs:
         with:
           channel: stable
 
+      # Keep signing key between builds
       - name: Keep signing key between builds
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: debug-keystore-v1
 
+      # Create Android project
       - name: Create Android project
         run: |
           flutter create --org com.qubic --project-name roguex --platforms android tmp_app
@@ -39,7 +41,7 @@ jobs:
 
           sed -i 's/android:label="[^"]*"/android:label="QUBIC ROGUEX"/' android/app/src/main/AndroidManifest.xml
 
-          sed -i 's/flutter.minSdkVersion/23/' android/app/build.gradle*
+          sed -i 's/flutter.minSdkVersion/23/g' android/app/build.gradle*
 
           for f in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$f" ]; then
@@ -51,12 +53,14 @@ jobs:
             fi
           done
 
+      # Add permissions
       - name: Add permissions
         run: |
           M=android/app/src/main/AndroidManifest.xml
 
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"\/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"\/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"\/>\n    <uses-permission android:name="android.permission.BLUETOOTH"\/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"\/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>\n    <application/' "$M"
 
+      # Enable desugaring
       - name: Enable desugaring
         run: |
           f=android/app/build.gradle.kts
@@ -92,6 +96,7 @@ jobs:
             fi
           fi
 
+      # Generate app icon
       - name: Generate app icon
         run: |
           pip install pillow --break-system-packages || pip install pillow
@@ -125,6 +130,7 @@ jobs:
               )
           EOF
 
+      # Generate Firebase config
       - name: Generate Firebase config
         run: |
           python3 - <<'EOF'
@@ -146,29 +152,32 @@ jobs:
           open('lib/firebase_options.dart', 'w').write(out)
           EOF
 
+      # Generate Agora config from secrets
       - name: Generate call config from secrets
         env:
           AGORA_APP_ID: ${{ secrets.AGORA_APP_ID }}
         run: |
           printf "const String agoraAppId = '%s';\n" "$AGORA_APP_ID" > lib/agora_config.dart
 
+      # Get dependencies
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Patch agora compileSdk
+      # Force compileSdk 35 for Android plugins
+      - name: Force compileSdk 35 (afterProject)
         run: |
-          for p in $(find ~/.pub-cache/hosted/pub.dev -maxdepth 1 -type d -name "agora_rtc_engine-*"); do
-            f="$p/android/build.gradle"
+          mkdir -p ~/.gradle/init.d
 
-            echo "== BEFORE $f"
-            grep -n -i "compileSdk" "$f" || echo "no compileSdk line found"
+          cat > ~/.gradle/init.d/sdk.gradle <<'EOF'
+          gradle.afterProject { p ->
+              if (p.plugins.hasPlugin('com.android.library') || p.plugins.hasPlugin('com.android.application')) {
+                  p.android.compileSdkVersion 35
+                  println "compileSdk forced to 35 for " + p.name
+              }
+          }
+          EOF
 
-            sed -i -E 's/compileSdk(Version)?[ =(]+[0-9]+\)?/compileSdkVersion 34/' "$f"
-
-            echo "== AFTER"
-            grep -n -i "compileSdk" "$f" || echo "no compileSdk line found"
-          done
-
+      # Build APK with retry
       - name: Build APK (retry if network fails)
         run: |
           for i in 1 2 3; do
@@ -180,11 +189,13 @@ jobs:
 
           exit 1
 
+      # Upload APK artifact
       - uses: actions/upload-artifact@v4
         with:
           name: QUBIC-ROGUEX-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
+      # Publish GitHub release
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
