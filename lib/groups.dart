@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'main.dart';
 import 'squad.dart';
@@ -58,6 +59,7 @@ class GroupList extends StatelessWidget {
                 ),
               ),
             ),
+
             ...docs.map((doc) {
               final g = doc.data();
               final name = (g['name'] ?? 'Group').toString();
@@ -109,7 +111,9 @@ class GroupList extends StatelessWidget {
                           size: 25,
                         ),
                       ),
+
                       const SizedBox(width: 14),
+
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,6 +138,7 @@ class GroupList extends StatelessWidget {
                           ],
                         ),
                       ),
+
                       if (isAdmin)
                         const Padding(
                           padding: EdgeInsets.only(right: 8),
@@ -143,6 +148,7 @@ class GroupList extends StatelessWidget {
                             size: 18,
                           ),
                         ),
+
                       const Icon(
                         Icons.chevron_right,
                         color: kBlue,
@@ -152,6 +158,7 @@ class GroupList extends StatelessWidget {
                 ),
               );
             }),
+
             const SizedBox(height: 6),
           ],
         );
@@ -239,6 +246,133 @@ class _GroupChatState extends State<GroupChat> {
     }
   }
 
+  // ================= SET DISCORD VC =================
+
+  Future<void> setVc(String current) async {
+    final c = TextEditingController(text: current);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: kCard,
+        title: const Text('Discord VC Link'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'Discord invite link',
+            hintText: 'https://discord.gg/...',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    final v = c.text.trim();
+    c.dispose();
+
+    if (ok != true) return;
+
+    if (v.isNotEmpty) {
+      final uri = Uri.tryParse(v);
+
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.host != 'discord.gg') {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Enter a valid Discord invite link'),
+          ),
+        );
+        return;
+      }
+    }
+
+    try {
+      await db.collection('groups')
+          .doc(widget.id)
+          .update({'vc': v});
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            v.isEmpty
+                ? 'Discord VC link removed'
+                : 'Discord VC link updated successfully',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not update VC link: $e'),
+        ),
+      );
+    }
+  }
+
+  // ================= JOIN DISCORD VC =================
+
+  Future<void> joinVc(String link) async {
+    final uri = Uri.tryParse(link);
+
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != 'discord.gg') {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No valid VC link set. Ask the group admin.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open Discord link'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to open Discord: $e'),
+        ),
+      );
+    }
+  }
+
+  // ================= BUILD =================
+
   @override
   Widget build(BuildContext context) {
     final me = FirebaseAuth.instance.currentUser?.uid;
@@ -292,6 +426,8 @@ class _GroupChatState extends State<GroupChat> {
         final groupName =
             (group['name'] ?? widget.name).toString();
 
+        final vcLink = (group['vc'] ?? '').toString();
+
         return Scaffold(
           backgroundColor: kBg,
           resizeToAvoidBottomInset: true,
@@ -317,6 +453,7 @@ class _GroupChatState extends State<GroupChat> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+
                       if (isAdmin)
                         const Padding(
                           padding: EdgeInsets.only(left: 6),
@@ -328,6 +465,7 @@ class _GroupChatState extends State<GroupChat> {
                         ),
                     ],
                   ),
+
                   Text(
                     '${members.length} members',
                     style: const TextStyle(
@@ -340,6 +478,32 @@ class _GroupChatState extends State<GroupChat> {
             ),
 
             actions: [
+
+              // JOIN DISCORD VC - ALL MEMBERS
+
+              IconButton(
+                tooltip: 'Join Discord VC',
+                icon: const Icon(
+                  Icons.headset_mic,
+                  color: kBlue,
+                ),
+                onPressed: () => joinVc(vcLink),
+              ),
+
+              // SET VC LINK - ADMIN ONLY
+
+              if (isAdmin)
+                IconButton(
+                  tooltip: 'Set VC link',
+                  icon: const Icon(
+                    Icons.link,
+                    color: Colors.white70,
+                  ),
+                  onPressed: () => setVc(vcLink),
+                ),
+
+              // GROUP MEMBERS
+
               IconButton(
                 tooltip: 'Group members',
                 icon: const Icon(
@@ -433,6 +597,7 @@ class MembersPage extends StatelessWidget {
                             ),
                           ),
                         ),
+
                         Expanded(
                           child: ListView.builder(
                             itemCount: candidates.length,
@@ -448,16 +613,20 @@ class MembersPage extends StatelessWidget {
                                     color: kBlue,
                                   ),
                                 ),
+
                                 title: Text(
                                   (d['name'] ?? 'Player').toString(),
                                 ),
+
                                 subtitle: Text(
                                   (d['username'] ?? '').toString(),
                                 ),
+
                                 trailing: const Icon(
                                   Icons.add_circle_outline,
                                   color: kBlue,
                                 ),
+
                                 onTap: () async {
                                   try {
                                     await db.collection('groups')
@@ -632,6 +801,7 @@ class MembersPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: kBg,
+
       appBar: AppBar(
         backgroundColor: const Color(0xFF06182E),
         title: const Text('Group Members'),
@@ -692,7 +862,9 @@ class MembersPage extends StatelessWidget {
                       color: kBlue,
                       size: 42,
                     ),
+
                     const SizedBox(height: 8),
+
                     Text(
                       (g['name'] ?? 'Group').toString(),
                       style: const TextStyle(
@@ -700,7 +872,9 @@ class MembersPage extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+
                     const SizedBox(height: 4),
+
                     Text(
                       '${members.length} members',
                       style: const TextStyle(
@@ -779,6 +953,7 @@ class MembersPage extends StatelessWidget {
                               : kBlue.withOpacity(0.25),
                         ),
                       ),
+
                       child: ListTile(
                         leading: CircleAvatar(
                           backgroundColor: const Color(0xFF0F1E36),
@@ -793,12 +968,14 @@ class MembersPage extends StatelessWidget {
                                       : name[0].toUpperCase(),
                                 ),
                         ),
+
                         title: Text(
                           name,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+
                         subtitle: Text(
                           admin
                               ? 'GROUP ADMIN'
@@ -812,6 +989,7 @@ class MembersPage extends StatelessWidget {
                             fontSize: 11,
                           ),
                         ),
+
                         trailing: currentAdmin &&
                                 uid != me &&
                                 !admin
@@ -908,6 +1086,7 @@ Future<void> createGroupDialog(BuildContext context) async {
                 'Create Private Group',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+
               content: SizedBox(
                 width: double.maxFinite,
                 height: 380,
@@ -974,12 +1153,15 @@ Future<void> createGroupDialog(BuildContext context) async {
                                   dense: true,
                                   activeColor: kBlue,
                                   value: selected,
+
                                   title: Text(
                                     (d['name'] ?? 'Player').toString(),
                                   ),
+
                                   subtitle: Text(
                                     (d['username'] ?? '').toString(),
                                   ),
+
                                   secondary: const CircleAvatar(
                                     backgroundColor: Color(0xFF0F1E36),
                                     child: Icon(
@@ -987,6 +1169,7 @@ Future<void> createGroupDialog(BuildContext context) async {
                                       color: kBlue,
                                     ),
                                   ),
+
                                   onChanged: creating
                                       ? null
                                       : (value) {
@@ -1053,6 +1236,7 @@ Future<void> createGroupDialog(BuildContext context) async {
                                 me,
                                 ...picked,
                               ],
+                              'vc': '',
                               'time': FieldValue.serverTimestamp(),
                             });
 
