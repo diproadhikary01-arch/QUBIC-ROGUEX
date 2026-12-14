@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -35,7 +36,6 @@ void main() async {
   );
 
   await setupCalls();
-
   await initNotifications();
 
   runApp(const App());
@@ -524,7 +524,6 @@ class PrivateChat extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: const Color(0xFF06182E),
         titleSpacing: 0,
-        actions: callButtons(otherUid, name),
         title: Row(
           children: [
             GestureDetector(
