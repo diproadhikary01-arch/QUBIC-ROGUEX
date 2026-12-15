@@ -14,13 +14,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Checkout
       - uses: actions/checkout@v4
 
+      # Setup Java
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # Setup Flutter
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -162,20 +165,6 @@ jobs:
       # Get dependencies
       - name: Get dependencies
         run: flutter pub get
-
-      # Force compileSdk 35 for Android plugins
-      - name: Force compileSdk 35 (afterProject)
-        run: |
-          mkdir -p ~/.gradle/init.d
-
-          cat > ~/.gradle/init.d/sdk.gradle <<'EOF'
-          gradle.afterProject { p ->
-              if (p.plugins.hasPlugin('com.android.library') || p.plugins.hasPlugin('com.android.application')) {
-                  p.android.compileSdkVersion 35
-                  println "compileSdk forced to 35 for " + p.name
-              }
-          }
-          EOF
 
       # Build APK with retry
       - name: Build APK (retry if network fails)
