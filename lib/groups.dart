@@ -11,11 +11,19 @@ import 'leaderboard.dart' show adminStream;
 final _fs = FirebaseFirestore.instance;
 
 Widget groupAvatar(String photo, {double r = 22}) {
+  ImageProvider? image;
+  if (photo.isNotEmpty) {
+    try {
+      image = MemoryImage(base64Decode(photo));
+    } catch (_) {
+      image = null;
+    }
+  }
   return CircleAvatar(
     radius: r,
     backgroundColor: const Color(0xFF0F1E36),
-    backgroundImage: photo.isEmpty ? null : MemoryImage(base64Decode(photo)),
-    child: photo.isEmpty ? Icon(Icons.groups, color: kBlue, size: r) : null,
+    backgroundImage: image,
+    child: image == null ? Icon(Icons.groups, color: kBlue, size: r) : null,
   );
 }
 
@@ -583,4 +591,5 @@ Future<void> createGroupDialog(BuildContext context) async {
       ),
     ),
   );
+  nameCtrl.dispose();
 }
