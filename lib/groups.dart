@@ -492,8 +492,10 @@ class MembersPage extends StatelessWidget {
                       leading:
                           const Icon(Icons.person, color: Colors.white70),
                       title: Text((d['name'] ?? '...').toString()),
-                      subtitle:
-                          uid == g['admin'] ? const Text('Admin') : null,
+                      // Only the group admin sees who the admin is
+                      subtitle: (isAdmin && uid == g['admin'])
+                          ? const Text('Admin')
+                          : null,
                       trailing: (isAdmin && uid != me)
                           ? IconButton(
                               icon: const Icon(Icons.remove_circle,
