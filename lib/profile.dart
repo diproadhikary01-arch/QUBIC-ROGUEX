@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'update.dart';
+import 'leaderboard.dart' show adminStream;
 
 const _blue = Color(0xFF1E90FF);
 final _fa = FirebaseAuth.instance;
@@ -81,12 +82,12 @@ class Profile extends StatelessWidget {
   void info(BuildContext context, String title, String text) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text(title),
         content: Text(text),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('OK'))
         ],
       ),
@@ -104,6 +105,8 @@ class Profile extends StatelessWidget {
         final handle = (d['handle'] ?? '').toString();
         final photo = (d['photo'] ?? '').toString();
         final role = (d['role'] ?? '').toString();
+        final staff = (d['staff'] ?? '').toString();
+        final canSquad = staff == 'owner' || staff == 'admin';
         final code = 'QRX${u.uid.substring(0, 4).toUpperCase()}';
         final j = u.metadata.creationTime;
         final joined =
@@ -205,7 +208,12 @@ class Profile extends StatelessWidget {
                     child: Column(children: [
                   const Icon(Icons.workspace_premium, color: _blue),
                   const SizedBox(height: 4),
-                  Text(role.isEmpty ? 'Member' : role,
+                  Text(
+                      staff == 'owner'
+                          ? 'OWNER'
+                          : staff == 'admin'
+                              ? 'ADMIN'
+                              : (role.isEmpty ? 'Member' : role),
                       style: const TextStyle(
                           color: _blue, fontWeight: FontWeight.bold)),
                 ])),
@@ -218,12 +226,28 @@ class Profile extends StatelessWidget {
                   const Text('Joined Date',
                       style: TextStyle(fontSize: 12, color: Colors.white70)),
                 ])),
-                const Expanded(
-                    child: Column(children: [
-                  Icon(Icons.shield, color: _blue),
-                  SizedBox(height: 4),
-                  Text('My Squad'),
-                ])),
+                Expanded(
+                    child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (!canSquad) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content: Text(
+                              'Locked. Only Owner and Admin can open My Squad.')));
+                      return;
+                    }
+                    Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const MySquad()));
+                  },
+                  child: Column(children: [
+                    Icon(canSquad ? Icons.shield : Icons.lock,
+                        color: canSquad ? _blue : Colors.white38),
+                    const SizedBox(height: 4),
+                    Text('My Squad',
+                        style: TextStyle(
+                            color: canSquad ? Colors.white : Colors.white38)),
+                  ]),
+                )),
               ]),
               pad: const EdgeInsets.symmetric(vertical: 18),
             ),
@@ -287,6 +311,8 @@ class _EditProfileState extends State<EditProfile> {
   final handle = TextEditingController();
   final ffUid = TextEditingController();
   String? rank, role;
+  bool isAppAdmin = false;
+  bool loaded = false;
   final ranks = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Heroic', 'Grandmaster'];
   final roles = ['Rusher', '2nd Rusher', 'Sniper', 'Supporter', 'Bomber', 'IGL'];
 
@@ -295,14 +321,27 @@ class _EditProfileState extends State<EditProfile> {
     super.initState();
     final u = _fa.currentUser!;
     name.text = u.displayName ?? '';
+    adminStream().first.then((v) {
+      if (mounted) setState(() => isAppAdmin = v);
+    });
     _fs.collection('users').doc(u.uid).get().then((d) {
       final m = d.data();
-      if (m == null || !mounted) return;
+      if (!mounted) return;
+      if (m == null) {
+        setState(() => loaded = true);
+        return;
+      }
       setState(() {
+        loaded = true;
         handle.text = (m['handle'] ?? '').toString();
         ffUid.text = (m['ffUid'] ?? '').toString();
         rank = ranks.contains(m['rank']) ? m['rank'] : null;
-        role = roles.contains(m['role']) ? m['role'] : null;
+        final st = (m['staff'] ?? '').toString();
+        role = st == 'owner'
+            ? 'OWNER'
+            : st == 'admin'
+                ? 'ADMIN'
+                : (roles.contains(m['role']) ? m['role'] : null);
       });
     });
   }
@@ -316,7 +355,13 @@ class _EditProfileState extends State<EditProfile> {
       'handle': handle.text.trim(),
       'ffUid': ffUid.text.trim(),
       'rank': rank ?? '',
-      'role': role ?? '',
+      if (role != 'OWNER' && role != 'ADMIN') 'role': role ?? '',
+      if (isAppAdmin)
+        'staff': role == 'OWNER'
+            ? 'owner'
+            : role == 'ADMIN'
+                ? 'admin'
+                : '',
     }, SetOptions(merge: true));
     if (mounted) Navigator.pop(context);
   }
@@ -356,13 +401,80 @@ class _EditProfileState extends State<EditProfile> {
             value: role,
             decoration: const InputDecoration(
                 labelText: 'Squad role', border: OutlineInputBorder()),
-            items: roles
-                .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                .toList(),
+            items: [
+              ...roles,
+              if (isAppAdmin || role == 'ADMIN') 'ADMIN',
+              if (isAppAdmin || role == 'OWNER') 'OWNER',
+            ].map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
             onChanged: (v) => setState(() => role = v)),
         const SizedBox(height: 20),
-        FilledButton(onPressed: save, child: const Text('Save')),
+        FilledButton(
+            onPressed: loaded ? save : null, child: const Text('Save')),
       ]),
+    );
+  }
+}
+
+class MySquad extends StatefulWidget {
+  const MySquad({super.key});
+  @override
+  State<MySquad> createState() => _MySquadState();
+}
+
+class _MySquadState extends State<MySquad> {
+  final c = TextEditingController();
+  final doc = _fs.collection('squad').doc('info');
+  bool loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    doc.get().then((d) {
+      if (!mounted) return;
+      setState(() {
+        c.text = (d.data()?['name'] ?? '').toString();
+        loaded = true;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    await doc.set({'name': c.text.trim()}, SetOptions(merge: true));
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Squad saved')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Squad')),
+      body: !loaded
+          ? const Center(child: CircularProgressIndicator())
+          : Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(children: [
+                TextField(
+                    controller: c,
+                    maxLength: 30,
+                    decoration: const InputDecoration(
+                        labelText: 'Squad name',
+                        border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                      onPressed: save, child: const Text('Save')),
+                ),
+              ]),
+            ),
     );
   }
 }
