@@ -106,7 +106,6 @@ class Profile extends StatelessWidget {
         final photo = (d['photo'] ?? '').toString();
         final role = (d['role'] ?? '').toString();
         final staff = (d['staff'] ?? '').toString();
-        final canSquad = staff == 'owner' || staff == 'admin';
         final code = 'QRX${u.uid.substring(0, 4).toUpperCase()}';
         final j = u.metadata.creationTime;
         final joined =
@@ -230,22 +229,15 @@ class Profile extends StatelessWidget {
                     child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
-                    if (!canSquad) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                          content: Text(
-                              'Locked. Only Owner and Admin can open My Squad.')));
-                      return;
-                    }
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => const MySquad()));
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const MySquad()));
                   },
-                  child: Column(children: [
-                    Icon(canSquad ? Icons.shield : Icons.lock,
-                        color: canSquad ? _blue : Colors.white38),
-                    const SizedBox(height: 4),
-                    Text('My Squad',
-                        style: TextStyle(
-                            color: canSquad ? Colors.white : Colors.white38)),
+                  child: const Column(children: [
+                    Icon(Icons.shield, color: _blue),
+                    SizedBox(height: 4),
+                    Text('My Squad'),
                   ]),
                 )),
               ]),
