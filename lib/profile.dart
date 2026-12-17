@@ -234,10 +234,20 @@ class Profile extends StatelessWidget {
                         MaterialPageRoute(
                             builder: (_) => const MySquad()));
                   },
-                  child: const Column(children: [
-                    Icon(Icons.shield, color: _blue),
-                    SizedBox(height: 4),
-                    Text('My Squad'),
+                  child: Column(children: [
+                    const Icon(Icons.shield, color: _blue),
+                    const SizedBox(height: 4),
+                    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: _fs.collection('squad').doc('info').snapshots(),
+                      builder: (_, snap) {
+                        final squad =
+                            (snap.data?.data()?['name'] ?? '').toString();
+                        return Text(squad.isEmpty ? 'My Squad' : squad,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis);
+                      },
+                    ),
                   ]),
                 )),
               ]),
