@@ -113,7 +113,6 @@ class _HomeState extends State<Home> {
       const PrivateTab(),
       const PlannerTab(),
       const Leaderboard(),
-      const Profile(),
     ];
 
     return Scaffold(
@@ -172,14 +171,6 @@ class _HomeState extends State<Home> {
               ),
               label: 'Leaderboard',
             ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(
-                Icons.person,
-                color: kBlue,
-              ),
-              label: 'Profile',
-            ),
           ],
         ),
       ),
@@ -199,11 +190,13 @@ class Header extends StatelessWidget {
   final String title;
   final String sub;
   final bool logo;
+  final Widget? trailing;
 
   const Header(
     this.title,
     this.sub, {
     this.logo = false,
+    this.trailing,
     super.key,
   });
 
@@ -276,6 +269,7 @@ class Header extends StatelessWidget {
               ],
             ),
           ),
+          if (trailing != null) trailing!,
         ],
       ),
     );
@@ -338,7 +332,43 @@ class Inbox extends StatelessWidget {
 
     return Column(
       children: [
-        const Header('Inbox', 'Message your squadmates'),
+        Header(
+          'Inbox',
+          'Your messages',
+          trailing: GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    backgroundColor: kBg,
+                    appBar: AppBar(
+                      backgroundColor: const Color(0xFF06182E),
+                      title: const Text('Profile'),
+                    ),
+                    body: const SafeArea(child: Profile()),
+                  ),
+                ),
+              );
+            },
+            child: Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: kCard,
+                border: Border.all(color: kBlue, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: kBlue.withOpacity(0.4),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: const Icon(Icons.person, color: kBlue),
+            ),
+          ),
+        ),
         Expanded(
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: db.collection('users').snapshots(),
@@ -367,7 +397,7 @@ class Inbox extends StatelessWidget {
                       padding: EdgeInsets.all(20),
                       child: Center(
                         child: Text(
-                          'No players yet. Ask your squad to register.',
+                          'No players yet.',
                           style: TextStyle(color: Colors.white60),
                         ),
                       ),
