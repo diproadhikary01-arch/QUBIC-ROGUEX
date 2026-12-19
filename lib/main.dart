@@ -18,6 +18,7 @@ import 'squad.dart';
 import 'groups.dart';
 import 'leaderboard.dart';
 import 'notify.dart';
+import 'planner.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -110,6 +111,7 @@ class _HomeState extends State<Home> {
       const Inbox(),
       const GeneralChat(),
       const PrivateTab(),
+      const PlannerTab(),
       const Leaderboard(),
       const Profile(),
     ];
@@ -156,6 +158,11 @@ class _HomeState extends State<Home> {
               icon: Icon(Icons.lock_outline),
               selectedIcon: Icon(Icons.lock, color: kBlue),
               label: 'Private',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.map_outlined),
+              selectedIcon: Icon(Icons.map, color: kBlue),
+              label: 'Planner',
             ),
             NavigationDestination(
               icon: Icon(Icons.emoji_events_outlined),
