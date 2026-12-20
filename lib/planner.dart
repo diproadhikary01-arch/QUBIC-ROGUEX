@@ -140,6 +140,13 @@ class _PlannerTabState extends State<PlannerTab> {
 
   @override
   Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFF050A14),
+      child: _body(),
+    );
+  }
+
+  Widget _body() {
     return StreamBuilder<bool>(
       stream: adminStream(),
       builder: (c, a) {
