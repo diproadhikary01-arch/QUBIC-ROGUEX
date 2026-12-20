@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'update.dart';
+import 'notify.dart';
 import 'leaderboard.dart' show adminStream;
 
 const _blue = Color(0xFF1E90FF);
@@ -280,8 +281,11 @@ class Profile extends StatelessWidget {
                   'A gaming messenger built for our Free Fire squad. Together We Rise.');
             }),
             tile(Icons.logout, 'Logout', 'Sign out from your account',
-                () => _fa.signOut(),
-                color: Colors.redAccent),
+                () async {
+              stopNotifications();
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              await _fa.signOut();
+            }, color: Colors.redAccent),
             const SizedBox(height: 6),
             const Center(
               child: Text('Q U B I C   R O G U E X',
