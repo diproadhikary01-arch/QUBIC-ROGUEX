@@ -8,7 +8,6 @@ import 'leaderboard.dart' show adminStream;
 const _blue = Color(0xFF1E90FF);
 const _bg = Color(0xFF050A14);
 const _card = Color(0xFF0A1220);
-final _maps = FirebaseFirestore.instance.collection('maps');
 
 enum Tool { move, pin, arrow, pencil, zone, text, erase }
 
@@ -20,13 +19,49 @@ class Mark {
   Mark(this.type, this.color, this.pts, [this.text = '']);
 }
 
-class PlannerTab extends StatefulWidget {
-  const PlannerTab({super.key});
+/// ধূসর স্ক্রিনের বদলে এরর লেখা দেখায়
+class SafeBox extends StatelessWidget {
+  final Widget Function() build;
+  const SafeBox(this.build, {super.key});
   @override
-  State<PlannerTab> createState() => _PlannerTabState();
+  Widget build(BuildContext context) {
+    try {
+      return build();
+    } catch (e, st) {
+      return Container(
+        color: _bg,
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: Text('Planner error:\n$e\n\n$st',
+              style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+        ),
+      );
+    }
+  }
 }
 
-class _PlannerTabState extends State<PlannerTab> {
+class PlannerTab extends StatelessWidget {
+  const PlannerTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _bg,
+      child: SafeBox(() => const _PlannerBody()),
+    );
+  }
+}
+
+class _PlannerBody extends StatefulWidget {
+  const _PlannerBody();
+  @override
+  State<_PlannerBody> createState() => _PlannerBodyState();
+}
+
+class _PlannerBodyState extends State<_PlannerBody> {
+  CollectionReference<Map<String, dynamic>> get _maps =>
+      FirebaseFirestore.instance.collection('maps');
+
   String? mapId;
   Tool tool = Tool.move;
   Color color = Colors.redAccent;
@@ -44,10 +79,16 @@ class _PlannerTabState extends State<PlannerTab> {
     Colors.pinkAccent,
   ];
 
-  Offset norm(Offset p, Size s) => Offset(
-        (p.dx / s.width).clamp(0.0, 1.0).toDouble(),
-        (p.dy / s.height).clamp(0.0, 1.0).toDouble(),
+  Offset norm(Offset p, double side) => Offset(
+        (p.dx / side).clamp(0.0, 1.0).toDouble(),
+        (p.dy / side).clamp(0.0, 1.0).toDouble(),
       );
+
+  void snack(String t) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(t)));
+  }
 
   Future<void> addMap() async {
     final x = await ImagePicker().pickImage(
@@ -81,10 +122,7 @@ class _PlannerTabState extends State<PlannerTab> {
     name.dispose();
     if (ok != true || n.isEmpty) return;
     if (bytes.length > 700000) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Image too large. Use a smaller map image.')));
-      }
+      snack('Image too large. Use a smaller map image.');
       return;
     }
     try {
@@ -94,10 +132,7 @@ class _PlannerTabState extends State<PlannerTab> {
         'time': FieldValue.serverTimestamp(),
       });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Publish failed: $e')));
-      }
+      snack('Publish failed: $e');
     }
   }
 
@@ -147,7 +182,7 @@ class _PlannerTabState extends State<PlannerTab> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: sel ? _blue : Colors.white24),
         ),
-        child: Column(children: [
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, color: sel ? _blue : Colors.white70),
           const SizedBox(height: 2),
           Text(label, style: const TextStyle(fontSize: 11)),
@@ -156,244 +191,253 @@ class _PlannerTabState extends State<PlannerTab> {
     );
   }
 
+  Widget canvas(Uint8List img) {
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth.isFinite ? box.maxWidth : 300.0;
+      final h = box.maxHeight.isFinite ? box.maxHeight : w;
+      final side = (w < h ? w : h).clamp(100.0, 2000.0).toDouble();
+      return Center(
+        child: InteractiveViewer(
+          minScale: 1,
+          maxScale: 5,
+          panEnabled: tool == Tool.move,
+          scaleEnabled: tool == Tool.move,
+          child: SizedBox(
+            width: side,
+            height: side,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) {
+                final p = norm(d.localPosition, side);
+                if (tool == Tool.pin) {
+                  setState(() => marks.add(Mark(Tool.pin, color, [p])));
+                } else if (tool == Tool.text) {
+                  addText(p);
+                } else if (tool == Tool.erase) {
+                  eraseAt(p);
+                }
+              },
+              onPanStart: (d) {
+                if (tool == Tool.move ||
+                    tool == Tool.pin ||
+                    tool == Tool.text ||
+                    tool == Tool.erase) {
+                  return;
+                }
+                final p = norm(d.localPosition, side);
+                setState(() => current = Mark(tool, color, [p, p]));
+              },
+              onPanUpdate: (d) {
+                final m = current;
+                if (m == null) return;
+                final p = norm(d.localPosition, side);
+                setState(() {
+                  if (m.type == Tool.pencil) {
+                    m.pts.add(p);
+                  } else {
+                    m.pts[1] = p;
+                  }
+                });
+              },
+              onPanEnd: (_) {
+                final m = current;
+                if (m != null) {
+                  setState(() {
+                    marks.add(m);
+                    current = null;
+                  });
+                }
+              },
+              child: Stack(children: [
+                Positioned.fill(
+                  child: Image.memory(img,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Center(
+                          child: Text('Map image could not be shown'))),
+                ),
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter:
+                        _Painter([...marks, if (current != null) current!]),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bg,
-      body: StreamBuilder<bool>(
-        stream: adminStream(),
-        builder: (context, a) {
-          final isAdmin = a.data == true;
-          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: _maps.orderBy('time').snapshots(),
-            builder: (context, s) {
-              if (s.hasError) {
-                return Center(
-                    child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Text('Could not load maps.\n${s.error}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70)),
-                ));
-              }
-              if (!s.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final docs = s.data!.docs;
-              if (docs.isEmpty) {
-                return Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('No map published yet',
-                        style: TextStyle(color: Colors.white54)),
-                    if (isAdmin) ...[
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                          icon: const Icon(Icons.add_photo_alternate),
-                          label: const Text('Publish map'),
-                          onPressed: addMap),
-                    ],
-                  ]),
-                );
-              }
-              final sel = docs.firstWhere((d) => d.id == mapId,
-                  orElse: () => docs.first);
-              Uint8List? bytes;
-              try {
-                bytes = base64Decode((sel.data()['img'] ?? '').toString());
-              } catch (_) {
-                bytes = null;
-              }
-              return Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                  child: Row(children: [
-                    const Icon(Icons.map, color: _blue),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: DropdownButton<String>(
-                        isExpanded: true,
-                        value: sel.id,
-                        dropdownColor: _card,
-                        underline: const SizedBox.shrink(),
-                        items: docs
-                            .map((d) => DropdownMenuItem(
-                                value: d.id,
-                                child: Text(
-                                    (d.data()['name'] ?? 'Map').toString())))
-                            .toList(),
-                        onChanged: (v) => setState(() {
-                          mapId = v;
-                          marks.clear();
-                        }),
-                      ),
+    return StreamBuilder<bool>(
+      stream: adminStream(),
+      builder: (context, a) {
+        final isAdmin = a.data == true;
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _maps.snapshots(),
+          builder: (context, s) {
+            if (s.hasError) {
+              return Center(
+                  child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text('Could not load maps.\n${s.error}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70)),
+              ));
+            }
+            if (!s.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final docs = s.data!.docs.toList()
+              ..sort((a, b) {
+                final at = a.data()['time'];
+                final bt = b.data()['time'];
+                if (at is Timestamp && bt is Timestamp) {
+                  return at.compareTo(bt);
+                }
+                return 0;
+              });
+            if (docs.isEmpty) {
+              return Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('No map published yet',
+                      style: TextStyle(color: Colors.white54)),
+                  if (isAdmin) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                        icon: const Icon(Icons.add_photo_alternate),
+                        label: const Text('Publish map'),
+                        onPressed: addMap),
+                  ],
+                ]),
+              );
+            }
+            final sel = docs.firstWhere((d) => d.id == mapId,
+                orElse: () => docs.first);
+            Uint8List? bytes;
+            try {
+              bytes = base64Decode((sel.data()['img'] ?? '').toString());
+            } catch (_) {
+              bytes = null;
+            }
+            return Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                child: Row(children: [
+                  const Icon(Icons.map, color: _blue),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: sel.id,
+                      dropdownColor: _card,
+                      underline: const SizedBox.shrink(),
+                      items: docs
+                          .map((d) => DropdownMenuItem<String>(
+                              value: d.id,
+                              child: Text(
+                                  (d.data()['name'] ?? 'Map').toString())))
+                          .toList(),
+                      onChanged: (v) => setState(() {
+                        mapId = v;
+                        marks.clear();
+                      }),
                     ),
-                    if (isAdmin) ...[
-                      IconButton(
-                          tooltip: 'Add map',
-                          icon: const Icon(Icons.add_photo_alternate),
-                          onPressed: addMap),
-                      IconButton(
-                          tooltip: 'Delete map',
-                          icon: const Icon(Icons.delete,
-                              color: Colors.redAccent),
-                          onPressed: () async {
-                            await sel.reference.delete();
-                            if (mounted) setState(() => mapId = null);
-                          }),
-                    ],
+                  ),
+                  if (isAdmin) ...[
                     IconButton(
-                        tooltip: 'Clear my drawing',
-                        icon: const Icon(Icons.layers_clear),
-                        onPressed: () => setState(marks.clear)),
-                  ]),
-                ),
-                Expanded(
-                  child: bytes == null
-                      ? const Center(child: Text('Bad map image'))
-                      : LayoutBuilder(builder: (context, box) {
-                          final side = box.biggest.shortestSide;
-                          final size = Size(side, side);
-                          final img = bytes!;
-                          return Center(
-                            child: InteractiveViewer(
-                              minScale: 1,
-                              maxScale: 5,
-                              panEnabled: tool == Tool.move,
-                              scaleEnabled: tool == Tool.move,
-                              child: SizedBox(
-                                width: side,
-                                height: side,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTapUp: (d) {
-                                    final p = norm(d.localPosition, size);
-                                    if (tool == Tool.pin) {
-                                      setState(() => marks
-                                          .add(Mark(Tool.pin, color, [p])));
-                                    } else if (tool == Tool.text) {
-                                      addText(p);
-                                    } else if (tool == Tool.erase) {
-                                      eraseAt(p);
-                                    }
-                                  },
-                                  onPanStart: (d) {
-                                    if (tool == Tool.move ||
-                                        tool == Tool.pin ||
-                                        tool == Tool.text ||
-                                        tool == Tool.erase) {
-                                      return;
-                                    }
-                                    final p = norm(d.localPosition, size);
-                                    setState(() =>
-                                        current = Mark(tool, color, [p, p]));
-                                  },
-                                  onPanUpdate: (d) {
-                                    final m = current;
-                                    if (m == null) return;
-                                    final p = norm(d.localPosition, size);
-                                    setState(() {
-                                      if (m.type == Tool.pencil) {
-                                        m.pts.add(p);
-                                      } else {
-                                        m.pts[1] = p;
-                                      }
-                                    });
-                                  },
-                                  onPanEnd: (_) {
-                                    final m = current;
-                                    if (m != null) {
-                                      setState(() {
-                                        marks.add(m);
-                                        current = null;
-                                      });
-                                    }
-                                  },
-                                  child: Stack(children: [
-                                    Positioned.fill(
-                                        child: Image.memory(img,
-                                            fit: BoxFit.contain)),
-                                    Positioned.fill(
-                                      child: CustomPaint(
-                                        painter: _Painter([
-                                          ...marks,
-                                          if (current != null) current!
-                                        ]),
-                                      ),
-                                    ),
-                                  ]),
-                                ),
+                        tooltip: 'Add map',
+                        icon: const Icon(Icons.add_photo_alternate),
+                        onPressed: addMap),
+                    IconButton(
+                        tooltip: 'Delete map',
+                        icon: const Icon(Icons.delete,
+                            color: Colors.redAccent),
+                        onPressed: () async {
+                          await sel.reference.delete();
+                          if (mounted) setState(() => mapId = null);
+                        }),
+                  ],
+                  IconButton(
+                      tooltip: 'Clear my drawing',
+                      icon: const Icon(Icons.layers_clear),
+                      onPressed: () => setState(marks.clear)),
+                ]),
+              ),
+              Expanded(
+                child: bytes == null
+                    ? const Center(child: Text('Bad map image'))
+                    : canvas(bytes),
+              ),
+              SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: colors
+                      .map((c) => GestureDetector(
+                            onTap: () => setState(() => color = c),
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              margin: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: c,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: color == c
+                                        ? Colors.white
+                                        : Colors.transparent,
+                                    width: 2.5),
                               ),
                             ),
-                          );
-                        }),
+                          ))
+                      .toList(),
                 ),
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: colors
-                        .map((c) => GestureDetector(
-                              onTap: () => setState(() => color = c),
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                margin: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: c,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                      color: color == c
-                                          ? Colors.white
-                                          : Colors.transparent,
-                                      width: 2.5),
-                                ),
-                              ),
-                            ))
-                        .toList(),
-                  ),
-                ),
-                SizedBox(
-                  height: 70,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-                    children: [
-                      toolBtn(Tool.move, Icons.pan_tool, 'Move'),
-                      toolBtn(Tool.pin, Icons.place, 'Position'),
-                      toolBtn(Tool.arrow, Icons.arrow_right_alt, 'Rotation'),
-                      toolBtn(Tool.pencil, Icons.edit, 'Pencil'),
-                      toolBtn(
-                          Tool.zone, Icons.radio_button_unchecked, 'Zone'),
-                      toolBtn(Tool.text, Icons.text_fields, 'Text'),
-                      toolBtn(Tool.erase, Icons.cleaning_services, 'Eraser'),
-                      GestureDetector(
-                        onTap: () => setState(() {
-                          if (marks.isNotEmpty) marks.removeLast();
-                        }),
-                        child: Container(
-                          width: 74,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _card,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: Colors.white24),
-                          ),
-                          child: const Column(children: [
-                            Icon(Icons.undo, color: Colors.white70),
-                            SizedBox(height: 2),
-                            Text('Undo', style: TextStyle(fontSize: 11)),
-                          ]),
+              ),
+              SizedBox(
+                height: 74,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+                  children: [
+                    toolBtn(Tool.move, Icons.pan_tool, 'Move'),
+                    toolBtn(Tool.pin, Icons.place, 'Position'),
+                    toolBtn(Tool.arrow, Icons.arrow_right_alt, 'Rotation'),
+                    toolBtn(Tool.pencil, Icons.edit, 'Pencil'),
+                    toolBtn(Tool.zone, Icons.radio_button_unchecked, 'Zone'),
+                    toolBtn(Tool.text, Icons.text_fields, 'Text'),
+                    toolBtn(Tool.erase, Icons.cleaning_services, 'Eraser'),
+                    GestureDetector(
+                      onTap: () => setState(() {
+                        if (marks.isNotEmpty) marks.removeLast();
+                      }),
+                      child: Container(
+                        width: 74,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _card,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white24),
                         ),
+                        child: const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.undo, color: Colors.white70),
+                              SizedBox(height: 2),
+                              Text('Undo', style: TextStyle(fontSize: 11)),
+                            ]),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ]);
-            },
-          );
-        },
-      ),
+              ),
+            ]);
+          },
+        );
+      },
     );
   }
 }
@@ -406,6 +450,7 @@ class _Painter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     Offset o(Offset p) => Offset(p.dx * s.width, p.dy * s.height);
     for (final m in marks) {
+      if (m.pts.isEmpty) continue;
       final paint = Paint()
         ..color = m.color
         ..strokeWidth = 3
@@ -427,7 +472,8 @@ class _Painter extends CustomPainter {
           if (d.distance > 8) {
             final ang = d.direction;
             for (final side in [2.6, -2.6]) {
-              canvas.drawLine(b, b + Offset.fromDirection(ang + side, 14), paint);
+              canvas.drawLine(
+                  b, b + Offset.fromDirection(ang + side, 14), paint);
             }
           }
           break;
@@ -456,7 +502,9 @@ class _Painter extends CustomPainter {
                     color: m.color,
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    shadows: const [Shadow(color: Colors.black, blurRadius: 3)])),
+                    shadows: const [
+                      Shadow(color: Colors.black, blurRadius: 3)
+                    ])),
             textDirection: TextDirection.ltr,
           )..layout();
           tp.paint(canvas, o(m.pts.first));
