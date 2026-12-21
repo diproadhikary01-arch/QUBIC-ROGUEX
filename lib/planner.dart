@@ -19,35 +19,14 @@ class Mark {
   Mark(this.type, this.color, this.pts, [this.text = '']);
 }
 
-/// ধূসর স্ক্রিনের বদলে এরর লেখা দেখায়
-class SafeBox extends StatelessWidget {
-  final Widget Function() build;
-  const SafeBox(this.build, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    try {
-      return build();
-    } catch (e, st) {
-      return Container(
-        color: _bg,
-        padding: const EdgeInsets.all(16),
-        child: SingleChildScrollView(
-          child: Text('Planner error:\n$e\n\n$st',
-              style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
-        ),
-      );
-    }
-  }
-}
-
 class PlannerTab extends StatelessWidget {
   const PlannerTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return const Material(
       color: _bg,
-      child: SafeBox(() => const _PlannerBody()),
+      child: _PlannerBody(),
     );
   }
 }
