@@ -28,8 +28,22 @@ const kBg = Color(0xFF050A14);
 const kCard = Color(0xFF0A1220);
 const kGold = Color(0xFFFFC107);
 
+Widget _errorBox(FlutterErrorDetails d) {
+  return Material(
+    color: const Color(0xFF050A14),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Text(
+        'Error:\n${d.exceptionAsString()}',
+        style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+      ),
+    ),
+  );
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ErrorWidget.builder = _errorBox;
 
   await Firebase.initializeApp(
     options: firebaseOptions,
@@ -119,10 +133,7 @@ class _HomeState extends State<Home> {
       backgroundColor: kBg,
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(
-          index: i,
-          children: pages,
-        ),
+        child: pages[i],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
