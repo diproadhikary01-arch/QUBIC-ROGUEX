@@ -172,76 +172,67 @@ class _PlannerBodyState extends State<_PlannerBody> {
 
   Widget canvas(Uint8List img) {
     return LayoutBuilder(builder: (context, box) {
-      final w = box.maxWidth.isFinite ? box.maxWidth : 300.0;
-      final h = box.maxHeight.isFinite ? box.maxHeight : w;
-      final side = (w < h ? w : h).clamp(100.0, 2000.0).toDouble();
+      double side = box.maxWidth;
+      if (box.maxHeight.isFinite && box.maxHeight < side) {
+        side = box.maxHeight;
+      }
+      if (!side.isFinite || side < 100) side = 300;
       return Center(
-        child: InteractiveViewer(
-          minScale: 1,
-          maxScale: 5,
-          panEnabled: tool == Tool.move,
-          scaleEnabled: tool == Tool.move,
-          child: SizedBox(
-            width: side,
-            height: side,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) {
-                final p = norm(d.localPosition, side);
-                if (tool == Tool.pin) {
-                  setState(() => marks.add(Mark(Tool.pin, color, [p])));
-                } else if (tool == Tool.text) {
-                  addText(p);
-                } else if (tool == Tool.erase) {
-                  eraseAt(p);
+        child: SizedBox(
+          width: side,
+          height: side,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (d) {
+              final p = norm(d.localPosition, side);
+              if (tool == Tool.pin) {
+                setState(() => marks.add(Mark(Tool.pin, color, [p])));
+              } else if (tool == Tool.text) {
+                addText(p);
+              } else if (tool == Tool.erase) {
+                eraseAt(p);
+              }
+            },
+            onPanStart: (d) {
+              if (tool == Tool.move ||
+                  tool == Tool.pin ||
+                  tool == Tool.text ||
+                  tool == Tool.erase) {
+                return;
+              }
+              final p = norm(d.localPosition, side);
+              setState(() => current = Mark(tool, color, [p, p]));
+            },
+            onPanUpdate: (d) {
+              final m = current;
+              if (m == null) return;
+              final p = norm(d.localPosition, side);
+              setState(() {
+                if (m.type == Tool.pencil) {
+                  m.pts.add(p);
+                } else {
+                  m.pts[1] = p;
                 }
-              },
-              onPanStart: (d) {
-                if (tool == Tool.move ||
-                    tool == Tool.pin ||
-                    tool == Tool.text ||
-                    tool == Tool.erase) {
-                  return;
-                }
-                final p = norm(d.localPosition, side);
-                setState(() => current = Mark(tool, color, [p, p]));
-              },
-              onPanUpdate: (d) {
-                final m = current;
-                if (m == null) return;
-                final p = norm(d.localPosition, side);
+              });
+            },
+            onPanEnd: (_) {
+              final m = current;
+              if (m != null) {
                 setState(() {
-                  if (m.type == Tool.pencil) {
-                    m.pts.add(p);
-                  } else {
-                    m.pts[1] = p;
-                  }
+                  marks.add(m);
+                  current = null;
                 });
-              },
-              onPanEnd: (_) {
-                final m = current;
-                if (m != null) {
-                  setState(() {
-                    marks.add(m);
-                    current = null;
-                  });
-                }
-              },
-              child: Stack(children: [
-                Positioned.fill(
-                  child: Image.memory(img,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Center(
-                          child: Text('Map image could not be shown'))),
-                ),
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter:
-                        _Painter([...marks, if (current != null) current!]),
-                  ),
-                ),
-              ]),
-            ),
+              }
+            },
+            child: Stack(fit: StackFit.expand, children: [
+              Image.memory(img,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Center(
+                      child: Text('Map image could not be shown'))),
+              CustomPaint(
+                painter: _Painter([...marks, if (current != null) current!]),
+              ),
+            ]),
           ),
         ),
       );
