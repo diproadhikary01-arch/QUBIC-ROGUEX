@@ -127,6 +127,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
   Mark? current; // shape being drawn by dragging
   Mark? draft; // path being built by tapping points (Rotation etc.)
   int? dragIdx; // mark being dragged with the Move tool
+  Offset dragPrev = Offset.zero;
   int? selIdx; // selected element: the color row recolors it
   final List<_My> myElements = [];
 
@@ -250,7 +251,12 @@ class _PlannerBodyState extends State<_PlannerBody> {
     final t = c.text.trim();
     c.dispose();
     if (ok == true && t.isNotEmpty && mounted) {
-      setState(() => marks.add(Mark(Tool.text, color, [p], t)));
+      setState(() {
+        marks.add(Mark(Tool.text, color, [p], t));
+        tool = Tool.move;
+        draft = null;
+        selIdx = marks.length - 1;
+      });
     }
   }
 
@@ -266,6 +272,11 @@ class _PlannerBodyState extends State<_PlannerBody> {
   }
 
   bool _hit(Mark m, Offset p, double r) {
+    if (m.type == Tool.zone && m.pts.length >= 2) {
+      final radius = (m.pts.last - m.pts.first).distance;
+      final d = (p - m.pts.first).distance;
+      if ((d - radius).abs() < 0.04) return true;
+    }
     if (m.pts.any((q) => (q - p).distance < r)) return true;
     if (!m.single && m.type != Tool.zone) {
       for (int i = 0; i + 1 < m.pts.length; i++) {
@@ -290,9 +301,24 @@ class _PlannerBodyState extends State<_PlannerBody> {
   int? _findDraggable(Offset p) {
     for (int i = marks.length - 1; i >= 0; i--) {
       final m = marks[i];
-      if (m.single && (m.pts.first - p).distance < 0.07) return i;
+      if (m.single) {
+        if ((m.pts.first - p).distance < 0.07) return i;
+      } else if (_hit(m, p, 0.04)) {
+        return i;
+      }
     }
     return null;
+  }
+
+  // moves all points together, without letting the shape leave the map
+  void _moveMark(Mark m, Offset dv) {
+    final xs = m.pts.map((q) => q.dx);
+    final ys = m.pts.map((q) => q.dy);
+    final d = Offset(
+      dv.dx.clamp(-xs.reduce(math.min), 1.0 - xs.reduce(math.max)).toDouble(),
+      dv.dy.clamp(-ys.reduce(math.min), 1.0 - ys.reduce(math.max)).toDouble(),
+    );
+    m.pts = m.pts.map((q) => q + d).toList();
   }
 
   // ================= ELEMENTS =================
@@ -329,9 +355,11 @@ class _PlannerBodyState extends State<_PlannerBody> {
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: _bg,
+        color: kElementImages.containsKey(e.asset) ? null : _bg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: e.color, width: 2.5),
+        border: kElementImages.containsKey(e.asset)
+            ? null
+            : Border.all(color: e.color, width: 2.5),
       ),
       child: kElementImages.containsKey(e.asset)
           ? Image.memory(base64Decode(kElementImages[e.asset]!),
@@ -581,11 +609,17 @@ class _PlannerBodyState extends State<_PlannerBody> {
   Widget toolBtn(Tool t, IconData icon, String label) {
     final sel = tool == t;
     return GestureDetector(
-      onTap: () => setState(() {
-        tool = t;
-        draft = null;
-        if (t != Tool.move) selIdx = null;
-      }),
+      onTap: () {
+        if (t == Tool.text) {
+          addText(const Offset(0.5, 0.5));
+          return;
+        }
+        setState(() {
+          tool = t;
+          draft = null;
+          if (t != Tool.move) selIdx = null;
+        });
+      },
       child: Container(
         width: 74,
         margin: const EdgeInsets.only(right: 6),
@@ -720,6 +754,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
               setState(() => current = Mark(tool, color, [p, p]));
             } else if (tool == Tool.move) {
               dragIdx = _findDraggable(p);
+              dragPrev = p;
               setState(() => selIdx = dragIdx);
             } else if (tool == Tool.erase) {
               eraseAt(p);
@@ -764,7 +799,9 @@ class _PlannerBodyState extends State<_PlannerBody> {
             if (tool == Tool.move) {
               final di = dragIdx;
               if (di != null && di < marks.length) {
-                setState(() => marks[di].pts[0] = p);
+                final dv = p - dragPrev;
+                dragPrev = p;
+                setState(() => _moveMark(marks[di], dv));
               } else {
                 setState(() {
                   pan = _clampPan(pan + delta, side);
@@ -1197,8 +1234,13 @@ class _Painter extends CustomPainter {
           break;
         case Tool.plane:
           final a = o(m.pts.first), b = o(m.pts.last);
+          final thin = Paint()
+            ..color = m.color.withOpacity(0.45)
+            ..strokeWidth = 2
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round;
           _dashed(canvas, Path()..moveTo(a.dx, a.dy)..lineTo(b.dx, b.dy),
-              paint);
+              thin);
           if ((b - a).distance > 8) {
             final ic = Icons.flight;
             final tp = TextPainter(
@@ -1207,8 +1249,8 @@ class _Painter extends CustomPainter {
                 style: TextStyle(
                   fontFamily: ic.fontFamily,
                   package: ic.fontPackage,
-                  fontSize: 28,
-                  color: m.color,
+                  fontSize: 26,
+                  color: m.color.withOpacity(0.5),
                 ),
               ),
               textDirection: TextDirection.ltr,
@@ -1297,9 +1339,8 @@ class _Painter extends CustomPainter {
                 Offset(c.dx - w / 2 + 24, c.dy - tp.height / 2));
           } else if (m.kind == 'item') {
             final rr = RRect.fromRectAndRadius(
-                Rect.fromCenter(center: c, width: 46, height: 46),
+                Rect.fromCenter(center: c, width: 52, height: 52),
                 const Radius.circular(10));
-            canvas.drawRRect(rr, Paint()..color = const Color(0xFF0A1220));
             final im = m.img;
             if (im != null) {
               canvas.save();
@@ -1308,21 +1349,22 @@ class _Painter extends CustomPainter {
                 im,
                 Rect.fromLTWH(
                     0, 0, im.width.toDouble(), im.height.toDouble()),
-                Rect.fromCenter(center: c, width: 42, height: 42),
+                rr.outerRect,
                 Paint()..filterQuality = FilterQuality.medium,
               );
               canvas.restore();
             } else {
+              canvas.drawRRect(rr, Paint()..color = const Color(0xFF0A1220));
               _label(canvas,
                   m.text.length > 2 ? m.text.substring(0, 2) : m.text, c,
                   m.color, 15);
+              canvas.drawRRect(
+                  rr,
+                  Paint()
+                    ..color = m.color
+                    ..style = PaintingStyle.stroke
+                    ..strokeWidth = 3);
             }
-            canvas.drawRRect(
-                rr,
-                Paint()
-                  ..color = m.color
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 3);
           } else if (m.img != null) {
             const r = 22.0;
             final im = m.img!;
