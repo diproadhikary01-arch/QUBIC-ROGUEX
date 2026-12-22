@@ -138,6 +138,8 @@ class _PlannerBodyState extends State<_PlannerBody> {
   int lastPointers = 0;
   Offset lastFocal = Offset.zero;
   final GlobalKey viewKey = GlobalKey();
+  String? _bytesKey;
+  Uint8List? _bytes;
 
   // screen position -> position inside the map square (works while zoomed)
   Offset _toContent(Offset global, double side) {
@@ -794,6 +796,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
           child: Stack(fit: StackFit.expand, children: [
             Image.memory(img,
                 fit: BoxFit.contain,
+                gaplessPlayback: true,
                 errorBuilder: (_, __, ___) => const Center(
                     child: Text('Map image could not be shown'))),
             CustomPaint(
@@ -923,12 +926,19 @@ class _PlannerBodyState extends State<_PlannerBody> {
             }
             final selId = sel['__id'].toString();
 
-            Uint8List? bytes;
-            try {
-              bytes = base64Decode((sel['img'] ?? '').toString());
-            } catch (_) {
-              bytes = null;
+            // decode once per map; decoding on every rebuild made the
+            // image reload and flash black while drawing
+            final imgStr = (sel['img'] ?? '').toString();
+            final cacheKey = '$selId:${imgStr.length}';
+            if (cacheKey != _bytesKey) {
+              _bytesKey = cacheKey;
+              try {
+                _bytes = base64Decode(imgStr);
+              } catch (_) {
+                _bytes = null;
+              }
             }
+            final Uint8List? bytes = _bytes;
 
             return Column(children: [
               Padding(
