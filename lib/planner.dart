@@ -127,6 +127,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
   Mark? current; // shape being drawn by dragging
   Mark? draft; // path being built by tapping points (Rotation etc.)
   int? dragIdx; // mark being dragged with the Move tool
+  int? selIdx; // selected element: the color row recolors it
   final List<_My> myElements = [];
 
   // zoom and pan of the map view
@@ -166,6 +167,8 @@ class _PlannerBodyState extends State<_PlannerBody> {
     _blue,
     Colors.deepPurpleAccent,
     Colors.pinkAccent,
+    Colors.white,
+    Colors.black,
   ];
 
   Offset norm(Offset p, double side) => Offset(
@@ -273,7 +276,10 @@ class _PlannerBodyState extends State<_PlannerBody> {
   void eraseAt(Offset p) {
     for (int i = marks.length - 1; i >= 0; i--) {
       if (_hit(marks[i], p, 0.04)) {
-        setState(() => marks.removeAt(i));
+        setState(() {
+          marks.removeAt(i);
+          selIdx = null;
+        });
         return;
       }
     }
@@ -296,6 +302,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
     m.img = img;
     setState(() {
       marks.add(m);
+      selIdx = marks.length - 1;
       tool = Tool.move;
       draft = null;
     });
@@ -575,6 +582,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
       onTap: () => setState(() {
         tool = t;
         draft = null;
+        if (t != Tool.move) selIdx = null;
       }),
       child: Container(
         width: 74,
@@ -618,6 +626,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
 
   void undo() {
     setState(() {
+      selIdx = null;
       final d = draft;
       if (d != null) {
         if (d.pts.isNotEmpty) d.pts.removeLast();
@@ -680,7 +689,9 @@ class _PlannerBodyState extends State<_PlannerBody> {
           behavior: HitTestBehavior.opaque,
           onTapUp: (d) {
             final p = norm(d.localPosition, side);
-            if (tool == Tool.pin) {
+            if (tool == Tool.move) {
+              setState(() => selIdx = _findDraggable(p));
+            } else if (tool == Tool.pin) {
               setState(() => marks.add(Mark(Tool.pin, color, [p])));
             } else if (tool == Tool.numbers) {
               final n = marks.where((m) => m.type == Tool.numbers).length + 1;
@@ -707,6 +718,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
               setState(() => current = Mark(tool, color, [p, p]));
             } else if (tool == Tool.move) {
               dragIdx = _findDraggable(p);
+              setState(() => selIdx = dragIdx);
             } else if (tool == Tool.erase) {
               eraseAt(p);
             }
@@ -785,11 +797,16 @@ class _PlannerBodyState extends State<_PlannerBody> {
                 errorBuilder: (_, __, ___) => const Center(
                     child: Text('Map image could not be shown'))),
             CustomPaint(
-              painter: _Painter([
-                ...marks,
-                if (current != null) current!,
-                if (draft != null) draft!,
-              ]),
+              painter: _Painter(
+                [
+                  ...marks,
+                  if (current != null) current!,
+                  if (draft != null) draft!,
+                ],
+                selIdx != null && selIdx! < marks.length
+                    ? marks[selIdx!]
+                    : null,
+              ),
             ),
           ]),
         ),
@@ -934,6 +951,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
                         mapId = v;
                         marks.clear();
                         draft = null;
+                        selIdx = null;
                         zoom = 1;
                         pan = Offset.zero;
                       }),
@@ -959,6 +977,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
                       onPressed: () => setState(() {
                             marks.clear();
                             draft = null;
+                            selIdx = null;
                           })),
                 ]),
               ),
@@ -992,7 +1011,13 @@ class _PlannerBodyState extends State<_PlannerBody> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: colors
                       .map((c) => GestureDetector(
-                            onTap: () => setState(() => color = c),
+                            onTap: () => setState(() {
+                              color = c;
+                              final si = selIdx;
+                              if (si != null && si < marks.length) {
+                                marks[si].color = c;
+                              }
+                            }),
                             child: Container(
                               width: 32,
                               height: 32,
@@ -1002,8 +1027,10 @@ class _PlannerBodyState extends State<_PlannerBody> {
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                     color: color == c
-                                        ? Colors.white
-                                        : Colors.transparent,
+                                        ? (c == Colors.white
+                                            ? _blue
+                                            : Colors.white)
+                                        : Colors.white24,
                                     width: 2.5),
                               ),
                             ),
@@ -1051,7 +1078,11 @@ class _PlannerBodyState extends State<_PlannerBody> {
 
 class _Painter extends CustomPainter {
   final List<Mark> marks;
-  _Painter(this.marks);
+  final Mark? selected;
+  _Painter(this.marks, [this.selected]);
+
+  Color _on(Color c) =>
+      c.computeLuminance() > 0.5 ? Colors.black : Colors.white;
 
   void _dashed(Canvas c, Path p, Paint paint,
       {double dash = 9, double gap = 6}) {
@@ -1214,7 +1245,7 @@ class _Painter extends CustomPainter {
           final c = o(m.pts.first);
           canvas.drawCircle(c, 13, fill);
           canvas.drawCircle(c, 13, white);
-          _label(canvas, m.text, c, Colors.white, 13);
+          _label(canvas, m.text, c, _on(m.color), 13);
           break;
         case Tool.text:
           final tp = TextPainter(
@@ -1242,7 +1273,7 @@ class _Painter extends CustomPainter {
                   ..color = Colors.black
                   ..style = PaintingStyle.stroke
                   ..strokeWidth = 2.5);
-            _label(canvas, m.text, c, Colors.black, 12);
+            _label(canvas, m.text, c, _on(m.color), 12);
           } else if (m.kind == 'call') {
             final tp = _tp(m.text, Colors.white, 13);
             final w = tp.width + 34;
@@ -1300,6 +1331,15 @@ class _Painter extends CustomPainter {
           break;
         default:
           break;
+      }
+      if (identical(m, selected) && m.single) {
+        final c = o(m.pts.first);
+        _dashed(
+            canvas,
+            Path()..addOval(Rect.fromCircle(center: c, radius: 32)),
+            white,
+            dash: 6,
+            gap: 5);
       }
     }
   }
