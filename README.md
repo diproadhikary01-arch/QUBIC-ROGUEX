@@ -1,14 +1,29 @@
 # QUBIC ROGUEX
 
-A gaming-focused messenger built for Free Fire squads. Chat, coordinate, and stay connected with your team.
+A gaming-focused messenger built for Free Fire squads. Chat, plan matches on the map, and stay connected with your team.
 
 ## Features
 
 - Email and password login
-- Inbox with one-to-one chat
-- Squad Room for group chat
-- Player profile with Free Fire UID, rank, and squad role
+- Inbox with one-to-one private chat
+- General chat and Private tab for squad and group rooms
 - Real-time messaging powered by Firebase
+- Photo, camera, and video sharing
+- @mentions with highlighted messages
+- Emoji reactions, message editing, and unsend (delete for everyone)
+- Announcement messages
+- Clickable links in chat
+- Player profile with Free Fire UID, rank, and squad role
+- Online status
+- Voice calls
+- Push notifications
+- Leaderboard
+- In-app update check
+- **Match Planner**
+  - Admins publish map images, everyone picks a map from the list
+  - Draw tools: Pen, Arrow, Rotation, Player rotation, Team rotation, Plane path, Circle, Shape, Angle, Text, Numbers, Position pin, Eraser, Undo
+  - Elements: players (IGL, R1, R2, SNP, BMB), calls (Drop, Rotate, Hold, Alert), characters and items, and your own uploaded images
+  - Pinch zoom, zoom buttons, and map panning
 
 ## Tech Stack
 
@@ -28,25 +43,43 @@ A gaming-focused messenger built for Free Fire squads. Chat, coordinate, and sta
 
 - [ ] Match Ready button
 - [ ] Room code sharing
-- [ ] Online and in-game status
-- [ ] Voice and video calls
-- [ ] Leaderboard and weekly rankings
 - [ ] Match schedule with RSVP
 - [ ] Polls
-- [ ] Push notifications
+- [ ] Team logos in the planner
+- [ ] Save custom planner elements permanently on the device
 
 ## Project Structure
 
 | Path | Description |
 |------|-------------|
-| `lib/main.dart` | App entry, inbox, chat, and profile screens |
+| `lib/main.dart` | App entry, home tabs, inbox, and chat screens |
 | `lib/login.dart` | Login and sign-up screen |
+| `lib/profile.dart` | Your own profile |
+| `lib/user_profile.dart` | Other players' profiles |
+| `lib/squad.dart` | General chat and Private tab |
+| `lib/groups.dart` | Group chats |
+| `lib/planner.dart` | Match planner: map, drawing tools, and elements |
+| `lib/leaderboard.dart` | Leaderboard and admin check |
+| `lib/call.dart` | Voice calls |
+| `lib/notify.dart` | Push notifications |
+| `lib/upload.dart` | File uploads for chat |
+| `lib/update.dart` | In-app update check |
 | `assets/icon.png` | App logo and icon |
+| `assets/elements/` | Planner character and item images (optional) |
 | `.github/workflows/build.yml` | APK build workflow |
 
 ## Setup Notes
 
 The build workflow reads `google-services.json` from the repository root and generates the Firebase configuration automatically. Package name: `com.qubic.roguex`.
+
+To show images in the planner's Characters and items section, put the PNG files in `assets/elements/` and add this to `pubspec.yaml`:
+
+```yaml
+flutter:
+  assets:
+    - assets/icon.png
+    - assets/elements/
+```
 
 ---
 
