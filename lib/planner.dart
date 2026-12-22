@@ -130,6 +130,12 @@ class _PlannerBodyState extends State<_PlannerBody> {
   int? dragIdx; // mark being dragged with the Move tool
   final List<_My> myElements = [];
 
+  // zoom and pan of the map view
+  double zoom = 1;
+  Offset pan = Offset.zero;
+  double scaleStartZoom = 1;
+  bool multiTouch = false;
+
   static const _dragTools = {
     Tool.pencil,
     Tool.arrow,
@@ -620,6 +626,33 @@ class _PlannerBodyState extends State<_PlannerBody> {
 
   // ================= CANVAS =================
 
+  Offset _clampPan(Offset o, double side) {
+    final lim = side * (zoom - 1) / 2;
+    return Offset(
+      o.dx.clamp(-lim, lim).toDouble(),
+      o.dy.clamp(-lim, lim).toDouble(),
+    );
+  }
+
+  void _setZoom(double z, double side) {
+    setState(() {
+      zoom = z.clamp(1.0, 5.0).toDouble();
+      pan = _clampPan(pan, side);
+    });
+  }
+
+  Widget zoomBtn(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        child: Icon(icon, color: Colors.white70),
+      ),
+    );
+  }
+
   Widget canvas(Uint8List img) {
     return LayoutBuilder(builder: (context, box) {
       double side = box.maxWidth;
@@ -627,89 +660,156 @@ class _PlannerBodyState extends State<_PlannerBody> {
         side = box.maxHeight;
       }
       if (!side.isFinite || side < 100) side = 300;
-      return Center(
-        child: SizedBox(
-          width: side,
-          height: side,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) {
-              final p = norm(d.localPosition, side);
-              if (tool == Tool.pin) {
-                setState(() => marks.add(Mark(Tool.pin, color, [p])));
-              } else if (tool == Tool.numbers) {
-                final n =
-                    marks.where((m) => m.type == Tool.numbers).length + 1;
-                setState(
-                    () => marks.add(Mark(Tool.numbers, color, [p], '$n')));
-              } else if (tool == Tool.text) {
-                addText(p);
-              } else if (tool == Tool.erase) {
-                eraseAt(p);
-              } else if (_pathTools.contains(tool)) {
-                setState(() {
-                  draft ??= Mark(tool, color, []);
-                  draft!.pts.add(p);
-                });
-              }
-            },
-            onPanStart: (d) {
-              final p = norm(d.localPosition, side);
-              if (_dragTools.contains(tool)) {
-                setState(() => current = Mark(tool, color, [p, p]));
-              } else if (tool == Tool.move) {
-                dragIdx = _findDraggable(p);
-              } else if (tool == Tool.erase) {
-                eraseAt(p);
-              }
-            },
-            onPanUpdate: (d) {
-              final p = norm(d.localPosition, side);
-              if (tool == Tool.erase) {
-                eraseAt(p);
-                return;
-              }
-              final di = dragIdx;
-              if (tool == Tool.move && di != null && di < marks.length) {
-                setState(() => marks[di].pts[0] = p);
-                return;
-              }
-              final m = current;
-              if (m == null) return;
+
+      final map = SizedBox(
+        width: side,
+        height: side,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) {
+            final p = norm(d.localPosition, side);
+            if (tool == Tool.pin) {
+              setState(() => marks.add(Mark(Tool.pin, color, [p])));
+            } else if (tool == Tool.numbers) {
+              final n = marks.where((m) => m.type == Tool.numbers).length + 1;
+              setState(() => marks.add(Mark(Tool.numbers, color, [p], '$n')));
+            } else if (tool == Tool.text) {
+              addText(p);
+            } else if (tool == Tool.erase) {
+              eraseAt(p);
+            } else if (_pathTools.contains(tool)) {
               setState(() {
-                if (m.type == Tool.pencil) {
-                  m.pts.add(p);
-                } else {
-                  m.pts[1] = p;
-                }
+                draft ??= Mark(tool, color, []);
+                draft!.pts.add(p);
               });
-            },
-            onPanEnd: (_) {
+            }
+          },
+          onScaleStart: (d) {
+            scaleStartZoom = zoom;
+            multiTouch = d.pointerCount >= 2;
+            if (multiTouch) return;
+            final p = norm(d.localFocalPoint, side);
+            if (_dragTools.contains(tool)) {
+              setState(() => current = Mark(tool, color, [p, p]));
+            } else if (tool == Tool.move) {
+              dragIdx = _findDraggable(p);
+            } else if (tool == Tool.erase) {
+              eraseAt(p);
+            }
+          },
+          onScaleUpdate: (d) {
+            // two fingers: pinch to zoom, in any tool
+            if (d.pointerCount >= 2) {
+              multiTouch = true;
+              current = null;
               dragIdx = null;
-              final m = current;
-              if (m != null) {
+              setState(() {
+                zoom = (scaleStartZoom * d.scale).clamp(1.0, 5.0).toDouble();
+                pan = _clampPan(pan + d.focalPointDelta, side);
+              });
+              return;
+            }
+            if (multiTouch) return;
+
+            final p = norm(d.localFocalPoint, side);
+            if (tool == Tool.erase) {
+              eraseAt(p);
+              return;
+            }
+            if (tool == Tool.move) {
+              final di = dragIdx;
+              if (di != null && di < marks.length) {
+                setState(() => marks[di].pts[0] = p);
+              } else {
+                // empty space with Move: pan the map
                 setState(() {
-                  marks.add(m);
-                  current = null;
+                  pan = _clampPan(pan + d.focalPointDelta, side);
                 });
               }
-            },
-            child: Stack(fit: StackFit.expand, children: [
-              Image.memory(img,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Center(
-                      child: Text('Map image could not be shown'))),
-              CustomPaint(
-                painter: _Painter([
-                  ...marks,
-                  if (current != null) current!,
-                  if (draft != null) draft!,
-                ]),
+              return;
+            }
+            final m = current;
+            if (m == null) return;
+            setState(() {
+              if (m.type == Tool.pencil) {
+                m.pts.add(p);
+              } else {
+                m.pts[1] = p;
+              }
+            });
+          },
+          onScaleEnd: (_) {
+            dragIdx = null;
+            multiTouch = false;
+            final m = current;
+            if (m != null) {
+              setState(() {
+                marks.add(m);
+                current = null;
+              });
+            }
+          },
+          child: Stack(fit: StackFit.expand, children: [
+            Image.memory(img,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Center(
+                    child: Text('Map image could not be shown'))),
+            CustomPaint(
+              painter: _Painter([
+                ...marks,
+                if (current != null) current!,
+                if (draft != null) draft!,
+              ]),
+            ),
+          ]),
+        ),
+      );
+
+      return Stack(children: [
+        Positioned.fill(
+          child: ClipRect(
+            child: Center(
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.translationValues(pan.dx, pan.dy, 0)
+                  ..scale(zoom),
+                child: map,
               ),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 8,
+          top: 8,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.black54,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              zoomBtn(Icons.add, () => _setZoom(zoom + 0.5, side)),
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    zoom = 1;
+                    pan = Offset.zero;
+                  });
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text('${(zoom * 100).round()}%',
+                      style: const TextStyle(
+                          color: Colors.amber,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12)),
+                ),
+              ),
+              zoomBtn(Icons.remove, () => _setZoom(zoom - 0.5, side)),
             ]),
           ),
         ),
-      );
+      ]);
     });
   }
 
@@ -803,6 +903,8 @@ class _PlannerBodyState extends State<_PlannerBody> {
                         mapId = v;
                         marks.clear();
                         draft = null;
+                        zoom = 1;
+                        pan = Offset.zero;
                       }),
                     ),
                   ),
