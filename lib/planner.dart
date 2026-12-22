@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
+import 'element_images.dart';
 import 'leaderboard.dart' show adminStream;
 
 const _blue = Color(0xFF1E90FF);
@@ -71,25 +71,24 @@ const _calls = <_El>[
   _El('Alert', 'call', Color(0xFFFFA726)),
 ];
 
-// Characters and items. The color is the tile border. Put matching images in
-// assets/elements/ (and add that folder to pubspec.yaml) and they show up
-// automatically. Until then a lettered tile is used.
+// Characters and items. The color is the tile border. The last value is the
+// key of the picture in element_images.dart.
 const _assetEls = <_El>[
-  _El('Oscar', 'item', Color(0xFF2F5BE0), 'assets/elements/oscar.png'),
-  _El('Skyler', 'item', Color(0xFF2F5BE0), 'assets/elements/skyler.png'),
-  _El('Elvaro', 'item', Color(0xFF2F5BE0), 'assets/elements/elvaro.png'),
-  _El('Vector', 'item', Color(0xFF2F5BE0), 'assets/elements/vector.png'),
-  _El('Morse', 'item', Color(0xFF2F5BE0), 'assets/elements/morse.png'),
-  _El('Kassie', 'item', Color(0xFF2F5BE0), 'assets/elements/kassie.png'),
-  _El('Launchpad', 'item', Color(0xFF8BC34A), 'assets/elements/launchpad.png'),
+  _El('Oscar', 'item', Color(0xFF2F5BE0), 'oscar'),
+  _El('Skyler', 'item', Color(0xFF2F5BE0), 'skyler'),
+  _El('Elvaro', 'item', Color(0xFF2F5BE0), 'elvaro'),
+  _El('Vector', 'item', Color(0xFF2F5BE0), 'vector'),
+  _El('Morse', 'item', Color(0xFF2F5BE0), 'morse'),
+  _El('Kassie', 'item', Color(0xFF2F5BE0), 'kassie'),
+  _El('Launchpad', 'item', Color(0xFF8BC34A), 'launchpad'),
   _El('Big Launchpad', 'item', Color(0xFF8BC34A),
-      'assets/elements/big_launchpad.png'),
-  _El('Pickup', 'item', Color(0xFF3DA5D9), 'assets/elements/pickup.png'),
-  _El('Enemy', 'item', Color(0xFFE0455A), 'assets/elements/enemy.png'),
-  _El('Arsenal', 'item', Color(0xFFE59A1F), 'assets/elements/arsenal.png'),
-  _El('Waggor M.', 'item', Color(0xFFE6B422), 'assets/elements/waggor.png'),
+      'big_launchpad'),
+  _El('Pickup', 'item', Color(0xFF3DA5D9), 'pickup'),
+  _El('Enemy', 'item', Color(0xFFE0455A), 'enemy'),
+  _El('Arsenal', 'item', Color(0xFFE59A1F), 'arsenal'),
+  _El('Waggor M.', 'item', Color(0xFFE6B422), 'waggor'),
   _El('Vending Machine', 'item', Color(0xFF9B59D0),
-      'assets/elements/vending.png'),
+      'vending'),
 ];
 
 class _My {
@@ -135,6 +134,18 @@ class _PlannerBodyState extends State<_PlannerBody> {
   Offset pan = Offset.zero;
   double scaleStartZoom = 1;
   bool multiTouch = false;
+  int lastPointers = 0;
+  Offset lastFocal = Offset.zero;
+  final GlobalKey viewKey = GlobalKey();
+
+  // screen position -> position inside the map square (works while zoomed)
+  Offset _toContent(Offset global, double side) {
+    final rb = viewKey.currentContext?.findRenderObject() as RenderBox?;
+    if (rb == null) return Offset(side / 2, side / 2);
+    final v = rb.globalToLocal(global);
+    final cv = rb.size.center(Offset.zero);
+    return (v - cv - pan) / zoom + Offset(side / 2, side / 2);
+  }
 
   static const _dragTools = {
     Tool.pencil,
@@ -292,11 +303,11 @@ class _PlannerBodyState extends State<_PlannerBody> {
 
   Future<void> addAssetSticker(_El e) async {
     try {
-      final data = await rootBundle.load(e.asset);
-      final img = await decodeImageFromList(data.buffer.asUint8List());
+      final b64 = kElementImages[e.asset];
+      if (b64 == null) throw Exception('no image');
+      final img = await decodeImageFromList(base64Decode(b64));
       addSticker(e.kind, e.label, e.color, img: img);
     } catch (_) {
-      // image file not added yet: use the lettered tile
       addSticker(e.kind, e.label, e.color);
     }
   }
@@ -313,13 +324,14 @@ class _PlannerBodyState extends State<_PlannerBody> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: e.color, width: 2.5),
       ),
-      child: Image.asset(
-        e.asset,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => Text(t,
-            style: TextStyle(
-                color: e.color, fontWeight: FontWeight.bold, fontSize: 20)),
-      ),
+      child: kElementImages.containsKey(e.asset)
+          ? Image.memory(base64Decode(kElementImages[e.asset]!),
+              fit: BoxFit.cover, gaplessPlayback: true)
+          : Text(t,
+              style: TextStyle(
+                  color: e.color,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20)),
     );
   }
 
@@ -686,9 +698,11 @@ class _PlannerBodyState extends State<_PlannerBody> {
           },
           onScaleStart: (d) {
             scaleStartZoom = zoom;
+            lastPointers = d.pointerCount;
+            lastFocal = d.focalPoint;
             multiTouch = d.pointerCount >= 2;
             if (multiTouch) return;
-            final p = norm(d.localFocalPoint, side);
+            final p = norm(_toContent(d.focalPoint, side), side);
             if (_dragTools.contains(tool)) {
               setState(() => current = Mark(tool, color, [p, p]));
             } else if (tool == Tool.move) {
@@ -698,20 +712,37 @@ class _PlannerBodyState extends State<_PlannerBody> {
             }
           },
           onScaleUpdate: (d) {
-            // two fingers: pinch to zoom, in any tool
+            final delta = lastPointers == d.pointerCount
+                ? d.focalPoint - lastFocal
+                : Offset.zero;
+            final oldFocal = lastFocal;
+            lastFocal = d.focalPoint;
+            if (lastPointers != d.pointerCount) {
+              lastPointers = d.pointerCount;
+              scaleStartZoom = zoom;
+              if (d.pointerCount >= 2) multiTouch = true;
+              return;
+            }
+
+            // two fingers: pinch zoom around the fingers, in any tool
             if (d.pointerCount >= 2) {
               multiTouch = true;
               current = null;
               dragIdx = null;
+              final z1 = zoom;
+              final z2 =
+                  (scaleStartZoom * d.scale).clamp(1.0, 5.0).toDouble();
+              final l = _toContent(oldFocal, side);
+              final cm = Offset(side / 2, side / 2);
               setState(() {
-                zoom = (scaleStartZoom * d.scale).clamp(1.0, 5.0).toDouble();
-                pan = _clampPan(pan + d.focalPointDelta, side);
+                zoom = z2;
+                pan = _clampPan(pan + delta - (l - cm) * (z2 - z1), side);
               });
               return;
             }
             if (multiTouch) return;
 
-            final p = norm(d.localFocalPoint, side);
+            final p = norm(_toContent(d.focalPoint, side), side);
             if (tool == Tool.erase) {
               eraseAt(p);
               return;
@@ -721,9 +752,8 @@ class _PlannerBodyState extends State<_PlannerBody> {
               if (di != null && di < marks.length) {
                 setState(() => marks[di].pts[0] = p);
               } else {
-                // empty space with Move: pan the map
                 setState(() {
-                  pan = _clampPan(pan + d.focalPointDelta, side);
+                  pan = _clampPan(pan + delta, side);
                 });
               }
               return;
@@ -768,6 +798,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
       return Stack(children: [
         Positioned.fill(
           child: ClipRect(
+            key: viewKey,
             child: Center(
               child: Transform(
                 alignment: Alignment.center,
