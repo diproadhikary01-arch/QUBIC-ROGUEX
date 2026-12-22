@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'leaderboard.dart' show adminStream;
@@ -9,14 +12,75 @@ const _blue = Color(0xFF1E90FF);
 const _bg = Color(0xFF050A14);
 const _card = Color(0xFF0A1220);
 
-enum Tool { move, pin, arrow, pencil, zone, text, erase }
+enum Tool {
+  move,
+  pin,
+  numbers,
+  pencil,
+  arrow,
+  rotation,
+  playerRot,
+  teamRot,
+  plane,
+  zone,
+  shape,
+  angle,
+  text,
+  erase,
+  sticker, // used only by Elements, not shown in the toolbar
+}
 
 class Mark {
   Tool type;
   Color color;
   List<Offset> pts;
   String text;
-  Mark(this.type, this.color, this.pts, [this.text = '']);
+  String kind; // sticker: player / call / img
+  ui.Image? img;
+  Mark(this.type, this.color, this.pts, [this.text = '', this.kind = '']);
+
+  bool get single =>
+      type == Tool.pin ||
+      type == Tool.text ||
+      type == Tool.numbers ||
+      type == Tool.sticker;
+}
+
+// ================= ELEMENTS DATA =================
+
+class _El {
+  final String label;
+  final String kind;
+  final Color color;
+  final String asset;
+  const _El(this.label, this.kind, this.color, [this.asset = '']);
+}
+
+const _players = <_El>[
+  _El('IGL', 'player', Color(0xFF00D4A0)),
+  _El('R1', 'player', Color(0xFFFF4D5E)),
+  _El('R2', 'player', Color(0xFFFFA726)),
+  _El('SNP', 'player', Color(0xFF42A5FF)),
+  _El('BMB', 'player', Color(0xFFFFD54F)),
+];
+
+const _calls = <_El>[
+  _El('Drop', 'call', Color(0xFFFF4D5E)),
+  _El('Rotate', 'call', Color(0xFF42A5FF)),
+  _El('Hold', 'call', Color(0xFFB388FF)),
+  _El('Alert', 'call', Color(0xFFFFA726)),
+];
+
+// Characters / items / team logos: put the images in assets/elements/, add the
+// folder to pubspec.yaml, then list them here like this:
+// _El('Oscar', 'img', Colors.blue, 'assets/elements/oscar.png'),
+const _assetEls = <_El>[];
+
+class _My {
+  final String name;
+  final Uint8List bytes;
+  final ui.Image image;
+  _My(this.name, this.bytes, this.image);
 }
 
 class PlannerTab extends StatelessWidget {
@@ -45,7 +109,20 @@ class _PlannerBodyState extends State<_PlannerBody> {
   Tool tool = Tool.move;
   Color color = Colors.redAccent;
   final List<Mark> marks = [];
-  Mark? current;
+  Mark? current; // shape being drawn by dragging
+  Mark? draft; // path being built by tapping points (Rotation etc.)
+  int? dragIdx; // mark being dragged with the Move tool
+  final List<_My> myElements = [];
+
+  static const _dragTools = {
+    Tool.pencil,
+    Tool.arrow,
+    Tool.plane,
+    Tool.zone,
+    Tool.shape,
+    Tool.angle,
+  };
+  static const _pathTools = {Tool.rotation, Tool.playerRot, Tool.teamRot};
 
   final List<Color> colors = [
     Colors.redAccent,
@@ -139,19 +216,308 @@ class _PlannerBodyState extends State<_PlannerBody> {
     }
   }
 
+  // ================= ERASE / HIT TEST =================
+
+  double _segDist(Offset p, Offset a, Offset b) {
+    final ab = b - a;
+    final l2 = ab.dx * ab.dx + ab.dy * ab.dy;
+    if (l2 == 0) return (p - a).distance;
+    double t = ((p - a).dx * ab.dx + (p - a).dy * ab.dy) / l2;
+    t = t.clamp(0.0, 1.0).toDouble();
+    return (p - (a + ab * t)).distance;
+  }
+
+  bool _hit(Mark m, Offset p, double r) {
+    if (m.pts.any((q) => (q - p).distance < r)) return true;
+    if (!m.single && m.type != Tool.zone) {
+      for (int i = 0; i + 1 < m.pts.length; i++) {
+        if (_segDist(p, m.pts[i], m.pts[i + 1]) < r) return true;
+      }
+    }
+    return false;
+  }
+
   void eraseAt(Offset p) {
     for (int i = marks.length - 1; i >= 0; i--) {
-      if (marks[i].pts.any((q) => (q - p).distance < 0.04)) {
+      if (_hit(marks[i], p, 0.04)) {
         setState(() => marks.removeAt(i));
         return;
       }
     }
   }
 
+  int? _findDraggable(Offset p) {
+    for (int i = marks.length - 1; i >= 0; i--) {
+      final m = marks[i];
+      if (m.single && (m.pts.first - p).distance < 0.07) return i;
+    }
+    return null;
+  }
+
+  // ================= ELEMENTS =================
+
+  void addSticker(String kind, String label, Color c, {ui.Image? img}) {
+    final k = marks.where((m) => m.type == Tool.sticker).length % 6;
+    final m = Mark(
+        Tool.sticker, c, [Offset(0.5 + k * 0.03, 0.5 + k * 0.03)], label, kind);
+    m.img = img;
+    setState(() {
+      marks.add(m);
+      tool = Tool.move;
+      draft = null;
+    });
+  }
+
+  Future<void> addAssetSticker(_El e) async {
+    try {
+      final data = await rootBundle.load(e.asset);
+      final img = await decodeImageFromList(data.buffer.asUint8List());
+      addSticker('img', e.label, e.color, img: img);
+    } catch (err) {
+      snack('Could not load ${e.label}: $err');
+    }
+  }
+
+  Future<void> uploadElement(void Function() refresh) async {
+    final x = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 256,
+        maxHeight: 256,
+        imageQuality: 85);
+    if (x == null) return;
+    try {
+      final bytes = await x.readAsBytes();
+      final img = await decodeImageFromList(bytes);
+      myElements.add(_My('My element ${myElements.length + 1}', bytes, img));
+      refresh();
+    } catch (e) {
+      snack('Upload failed: $e');
+    }
+  }
+
+  void openElements() {
+    String q = '';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _card,
+      builder: (sheetCtx) {
+        return StatefulBuilder(builder: (ctx, setS) {
+          bool show(String s) =>
+              q.isEmpty || s.toLowerCase().contains(q.toLowerCase());
+
+          Widget head(String t) => Padding(
+                padding: const EdgeInsets.fromLTRB(0, 16, 0, 10),
+                child: Text(t,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold)),
+              );
+
+          final ps = _players.where((e) => show(e.label) || show('players'));
+          final cs = _calls.where((e) => show(e.label) || show('calls'));
+          final as_ = _assetEls.where((e) => show(e.label));
+          final my = myElements.where((e) => show(e.name) || q.isEmpty);
+
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom),
+              child: SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.62,
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      const Expanded(
+                        child: Text('Elements',
+                            style: TextStyle(
+                                fontSize: 24, fontWeight: FontWeight.w800)),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(sheetCtx),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    TextField(
+                      onChanged: (v) => setS(() => q = v.trim()),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: 'Search: IGL, drop, team…',
+                        filled: true,
+                        fillColor: _bg,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
+                    head('My elements'),
+                    Wrap(spacing: 14, runSpacing: 10, children: [
+                      GestureDetector(
+                        onTap: () => uploadElement(() {
+                          if (ctx.mounted) setS(() {});
+                        }),
+                        child: Column(children: [
+                          Container(
+                            width: 60,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: Colors.amber),
+                            ),
+                            child: const Icon(Icons.cloud_upload_outlined,
+                                color: Colors.amber),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text('Upload',
+                              style: TextStyle(
+                                  color: Colors.amber, fontSize: 12)),
+                        ]),
+                      ),
+                      ...my.map((e) => GestureDetector(
+                            onTap: () {
+                              Navigator.pop(sheetCtx);
+                              addSticker('img', e.name, Colors.white,
+                                  img: e.image);
+                            },
+                            onLongPress: () {
+                              myElements.remove(e);
+                              setS(() {});
+                            },
+                            child: Column(children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Image.memory(e.bytes,
+                                    width: 60, height: 60, fit: BoxFit.cover),
+                              ),
+                              const SizedBox(height: 4),
+                              SizedBox(
+                                width: 64,
+                                child: Text(e.name,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontSize: 12)),
+                              ),
+                            ]),
+                          )),
+                    ]),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                          'Tap upload to add your own · long-press to delete',
+                          style:
+                              TextStyle(color: Colors.white54, fontSize: 12)),
+                    ),
+                    if (ps.isNotEmpty) head('Players'),
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 10,
+                      children: ps
+                          .map((e) => GestureDetector(
+                                onTap: () {
+                                  Navigator.pop(sheetCtx);
+                                  addSticker('player', e.label, e.color);
+                                },
+                                child: Column(children: [
+                                  Container(
+                                    width: 56,
+                                    height: 56,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: e.color,
+                                      border: Border.all(
+                                          color: Colors.black, width: 2),
+                                    ),
+                                    child: Text(e.label,
+                                        style: const TextStyle(
+                                            color: Colors.black,
+                                            fontWeight: FontWeight.bold)),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(e.label,
+                                      style: const TextStyle(fontSize: 12)),
+                                ]),
+                              ))
+                          .toList(),
+                    ),
+                    if (cs.isNotEmpty || show('number')) head('Calls'),
+                    Wrap(spacing: 10, runSpacing: 10, children: [
+                      ...cs.map((e) => ActionChip(
+                            backgroundColor: const Color(0xFF131C2E),
+                            avatar: CircleAvatar(
+                                radius: 6, backgroundColor: e.color),
+                            label: Text(e.label),
+                            onPressed: () {
+                              Navigator.pop(sheetCtx);
+                              addSticker('call', e.label, e.color);
+                            },
+                          )),
+                      if (show('number'))
+                        ActionChip(
+                          backgroundColor: const Color(0xFF131C2E),
+                          avatar: const Icon(Icons.format_list_numbered,
+                              size: 18, color: Colors.amber),
+                          label: const Text('Number 1 2 3'),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            setState(() {
+                              tool = Tool.numbers;
+                              draft = null;
+                            });
+                          },
+                        ),
+                    ]),
+                    if (as_.isNotEmpty) head('Characters and items'),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 10,
+                      children: as_
+                          .map((e) => GestureDetector(
+                                onTap: () {
+                                  Navigator.pop(sheetCtx);
+                                  addAssetSticker(e);
+                                },
+                                child: Column(children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Image.asset(e.asset,
+                                        width: 60, height: 60),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(e.label,
+                                      style: const TextStyle(fontSize: 12)),
+                                ]),
+                              ))
+                          .toList(),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 18),
+                      child: Text(
+                          'Tap to add it to the middle of the map, then use Move to drag it into place.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white54)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        });
+      },
+    );
+  }
+
+  // ================= TOOLBAR =================
+
   Widget toolBtn(Tool t, IconData icon, String label) {
     final sel = tool == t;
     return GestureDetector(
-      onTap: () => setState(() => tool = t),
+      onTap: () => setState(() {
+        tool = t;
+        draft = null;
+      }),
       child: Container(
         width: 74,
         margin: const EdgeInsets.only(right: 6),
@@ -170,6 +536,50 @@ class _PlannerBodyState extends State<_PlannerBody> {
     );
   }
 
+  Widget actionBtn(IconData icon, String label, VoidCallback onTap,
+      {Color? iconColor}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 74,
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: _card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: iconColor ?? Colors.white24),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: iconColor ?? Colors.white70),
+          const SizedBox(height: 2),
+          Text(label, style: const TextStyle(fontSize: 11)),
+        ]),
+      ),
+    );
+  }
+
+  void undo() {
+    setState(() {
+      final d = draft;
+      if (d != null) {
+        if (d.pts.isNotEmpty) d.pts.removeLast();
+        if (d.pts.isEmpty) draft = null;
+        return;
+      }
+      if (marks.isNotEmpty) marks.removeLast();
+    });
+  }
+
+  void finishDraft() {
+    setState(() {
+      final d = draft;
+      if (d != null && d.pts.length >= 2) marks.add(d);
+      draft = null;
+    });
+  }
+
+  // ================= CANVAS =================
+
   Widget canvas(Uint8List img) {
     return LayoutBuilder(builder: (context, box) {
       double side = box.maxWidth;
@@ -187,26 +597,45 @@ class _PlannerBodyState extends State<_PlannerBody> {
               final p = norm(d.localPosition, side);
               if (tool == Tool.pin) {
                 setState(() => marks.add(Mark(Tool.pin, color, [p])));
+              } else if (tool == Tool.numbers) {
+                final n =
+                    marks.where((m) => m.type == Tool.numbers).length + 1;
+                setState(
+                    () => marks.add(Mark(Tool.numbers, color, [p], '$n')));
               } else if (tool == Tool.text) {
                 addText(p);
               } else if (tool == Tool.erase) {
                 eraseAt(p);
+              } else if (_pathTools.contains(tool)) {
+                setState(() {
+                  draft ??= Mark(tool, color, []);
+                  draft!.pts.add(p);
+                });
               }
             },
             onPanStart: (d) {
-              if (tool == Tool.move ||
-                  tool == Tool.pin ||
-                  tool == Tool.text ||
-                  tool == Tool.erase) {
-                return;
-              }
               final p = norm(d.localPosition, side);
-              setState(() => current = Mark(tool, color, [p, p]));
+              if (_dragTools.contains(tool)) {
+                setState(() => current = Mark(tool, color, [p, p]));
+              } else if (tool == Tool.move) {
+                dragIdx = _findDraggable(p);
+              } else if (tool == Tool.erase) {
+                eraseAt(p);
+              }
             },
             onPanUpdate: (d) {
+              final p = norm(d.localPosition, side);
+              if (tool == Tool.erase) {
+                eraseAt(p);
+                return;
+              }
+              final di = dragIdx;
+              if (tool == Tool.move && di != null && di < marks.length) {
+                setState(() => marks[di].pts[0] = p);
+                return;
+              }
               final m = current;
               if (m == null) return;
-              final p = norm(d.localPosition, side);
               setState(() {
                 if (m.type == Tool.pencil) {
                   m.pts.add(p);
@@ -216,6 +645,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
               });
             },
             onPanEnd: (_) {
+              dragIdx = null;
               final m = current;
               if (m != null) {
                 setState(() {
@@ -230,7 +660,11 @@ class _PlannerBodyState extends State<_PlannerBody> {
                   errorBuilder: (_, __, ___) => const Center(
                       child: Text('Map image could not be shown'))),
               CustomPaint(
-                painter: _Painter([...marks, if (current != null) current!]),
+                painter: _Painter([
+                  ...marks,
+                  if (current != null) current!,
+                  if (draft != null) draft!,
+                ]),
               ),
             ]),
           ),
@@ -261,7 +695,6 @@ class _PlannerBodyState extends State<_PlannerBody> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            // সাধারণ টাইপে কপি করে নিই (টাইপ সমস্যা এড়াতে)
             final List<Map<String, dynamic>> items = [];
             for (final d in s.data!.docs) {
               final m = Map<String, dynamic>.from(d.data());
@@ -329,6 +762,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
                       onChanged: (v) => setState(() {
                         mapId = v;
                         marks.clear();
+                        draft = null;
                       }),
                     ),
                   ),
@@ -349,7 +783,10 @@ class _PlannerBodyState extends State<_PlannerBody> {
                   IconButton(
                       tooltip: 'Clear my drawing',
                       icon: const Icon(Icons.layers_clear),
-                      onPressed: () => setState(marks.clear)),
+                      onPressed: () => setState(() {
+                            marks.clear();
+                            draft = null;
+                          })),
                 ]),
               ),
               Expanded(
@@ -357,6 +794,24 @@ class _PlannerBodyState extends State<_PlannerBody> {
                     ? const Center(child: Text('Bad map image'))
                     : canvas(bytes),
               ),
+              if (draft != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                          'Tap points on the map (${draft!.pts.length}), then Done',
+                          style: const TextStyle(color: Colors.white70)),
+                    ),
+                    TextButton(
+                        onPressed: () => setState(() => draft = null),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed:
+                            draft!.pts.length >= 2 ? finishDraft : null,
+                        child: const Text('Done')),
+                  ]),
+                ),
               SizedBox(
                 height: 44,
                 child: ListView(
@@ -389,34 +844,25 @@ class _PlannerBodyState extends State<_PlannerBody> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
                   children: [
+                    actionBtn(Icons.widgets, 'Elements', openElements,
+                        iconColor: Colors.amber),
                     toolBtn(Tool.move, Icons.pan_tool, 'Move'),
                     toolBtn(Tool.pin, Icons.place, 'Position'),
-                    toolBtn(Tool.arrow, Icons.arrow_right_alt, 'Rotation'),
-                    toolBtn(Tool.pencil, Icons.edit, 'Pencil'),
-                    toolBtn(Tool.zone, Icons.radio_button_unchecked, 'Zone'),
+                    toolBtn(Tool.numbers, Icons.format_list_numbered,
+                        'Numbers'),
+                    toolBtn(Tool.pencil, Icons.edit, 'Pen'),
+                    toolBtn(Tool.arrow, Icons.arrow_right_alt, 'Arrow'),
+                    toolBtn(Tool.rotation, Icons.moving, 'Rotation'),
+                    toolBtn(Tool.playerRot, Icons.directions_walk, 'Player'),
+                    toolBtn(Tool.teamRot, Icons.shield_outlined, 'Team'),
+                    toolBtn(Tool.plane, Icons.flight, 'Plane'),
+                    toolBtn(
+                        Tool.zone, Icons.radio_button_unchecked, 'Circle'),
+                    toolBtn(Tool.shape, Icons.crop_square, 'Shape'),
+                    toolBtn(Tool.angle, Icons.architecture, 'Angle'),
                     toolBtn(Tool.text, Icons.text_fields, 'Text'),
                     toolBtn(Tool.erase, Icons.cleaning_services, 'Eraser'),
-                    GestureDetector(
-                      onTap: () => setState(() {
-                        if (marks.isNotEmpty) marks.removeLast();
-                      }),
-                      child: Container(
-                        width: 74,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: _card,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: const Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.undo, color: Colors.white70),
-                              SizedBox(height: 2),
-                              Text('Undo', style: TextStyle(fontSize: 11)),
-                            ]),
-                      ),
-                    ),
+                    actionBtn(Icons.undo, 'Undo', undo),
                   ],
                 ),
               ),
@@ -428,9 +874,44 @@ class _PlannerBodyState extends State<_PlannerBody> {
   }
 }
 
+// ================= PAINTER =================
+
 class _Painter extends CustomPainter {
   final List<Mark> marks;
   _Painter(this.marks);
+
+  void _dashed(Canvas c, Path p, Paint paint,
+      {double dash = 9, double gap = 6}) {
+    for (final m in p.computeMetrics()) {
+      double d = 0;
+      while (d < m.length) {
+        c.drawPath(m.extractPath(d, math.min(d + dash, m.length)), paint);
+        d += dash + gap;
+      }
+    }
+  }
+
+  void _head(Canvas c, Offset a, Offset b, Paint paint, [double len = 14]) {
+    final d = b - a;
+    if (d.distance < 8) return;
+    final ang = d.direction;
+    for (final side in [2.6, -2.6]) {
+      c.drawLine(b, b + Offset.fromDirection(ang + side, len), paint);
+    }
+  }
+
+  TextPainter _tp(String t, Color col, double fs) => TextPainter(
+        text: TextSpan(
+            text: t,
+            style: TextStyle(
+                color: col, fontWeight: FontWeight.bold, fontSize: fs)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+  void _label(Canvas c, String t, Offset ctr, Color col, double fs) {
+    final tp = _tp(t, col, fs);
+    tp.paint(c, ctr - Offset(tp.width / 2, tp.height / 2));
+  }
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -443,24 +924,86 @@ class _Painter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
+      final fill = Paint()..color = m.color;
+      final white = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
+
+      Path poly() {
+        final path = Path()..moveTo(o(m.pts.first).dx, o(m.pts.first).dy);
+        for (final p in m.pts.skip(1)) {
+          path.lineTo(o(p).dx, o(p).dy);
+        }
+        return path;
+      }
+
       switch (m.type) {
         case Tool.pencil:
-          final path = Path()..moveTo(o(m.pts.first).dx, o(m.pts.first).dy);
-          for (final p in m.pts.skip(1)) {
-            path.lineTo(o(p).dx, o(p).dy);
-          }
-          canvas.drawPath(path, paint);
+          canvas.drawPath(poly(), paint);
           break;
         case Tool.arrow:
           final a = o(m.pts.first), b = o(m.pts.last);
           canvas.drawLine(a, b, paint);
-          final d = b - a;
-          if (d.distance > 8) {
-            final ang = d.direction;
-            for (final side in [2.6, -2.6]) {
-              canvas.drawLine(
-                  b, b + Offset.fromDirection(ang + side, 14), paint);
-            }
+          _head(canvas, a, b, paint);
+          break;
+        case Tool.rotation:
+          canvas.drawPath(poly(), paint);
+          canvas.drawCircle(o(m.pts.first), 5, fill);
+          if (m.pts.length >= 2) {
+            _head(canvas, o(m.pts[m.pts.length - 2]), o(m.pts.last), paint);
+          }
+          break;
+        case Tool.playerRot:
+          _dashed(canvas, poly(), paint);
+          for (final p in m.pts) {
+            canvas.drawCircle(o(p), 5, fill);
+          }
+          if (m.pts.length >= 2) {
+            _head(canvas, o(m.pts[m.pts.length - 2]), o(m.pts.last), paint);
+          }
+          break;
+        case Tool.teamRot:
+          final thick = Paint()
+            ..color = m.color.withOpacity(0.85)
+            ..strokeWidth = 7
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round;
+          canvas.drawPath(poly(), thick);
+          for (final p in m.pts) {
+            final r = Rect.fromCenter(center: o(p), width: 14, height: 14);
+            canvas.drawRect(r, fill);
+            canvas.drawRect(r, white);
+          }
+          if (m.pts.length >= 2) {
+            _head(canvas, o(m.pts[m.pts.length - 2]), o(m.pts.last), thick,
+                18);
+          }
+          break;
+        case Tool.plane:
+          final a = o(m.pts.first), b = o(m.pts.last);
+          _dashed(canvas, Path()..moveTo(a.dx, a.dy)..lineTo(b.dx, b.dy),
+              paint);
+          if ((b - a).distance > 8) {
+            final ic = Icons.flight;
+            final tp = TextPainter(
+              text: TextSpan(
+                text: String.fromCharCode(ic.codePoint),
+                style: TextStyle(
+                  fontFamily: ic.fontFamily,
+                  package: ic.fontPackage,
+                  fontSize: 28,
+                  color: m.color,
+                ),
+              ),
+              textDirection: TextDirection.ltr,
+            )..layout();
+            canvas.save();
+            canvas.translate(b.dx, b.dy);
+            canvas.rotate((b - a).direction + math.pi / 2);
+            tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+            canvas.restore();
           }
           break;
         case Tool.zone:
@@ -469,16 +1012,36 @@ class _Painter extends CustomPainter {
           canvas.drawCircle(c, r, Paint()..color = m.color.withOpacity(0.18));
           canvas.drawCircle(c, r, paint);
           break;
+        case Tool.shape:
+          final rect = Rect.fromPoints(o(m.pts.first), o(m.pts.last));
+          canvas.drawRect(rect, Paint()..color = m.color.withOpacity(0.18));
+          canvas.drawRect(rect, paint);
+          break;
+        case Tool.angle:
+          final a = o(m.pts.first), b = o(m.pts.last);
+          final len = (b - a).distance;
+          if (len > 4) {
+            final ang = (b - a).direction;
+            const spread = 0.45;
+            final path = Path()
+              ..moveTo(a.dx, a.dy)
+              ..arcTo(Rect.fromCircle(center: a, radius: len), ang - spread,
+                  spread * 2, false)
+              ..close();
+            canvas.drawPath(path, Paint()..color = m.color.withOpacity(0.2));
+            canvas.drawPath(path, paint);
+          }
+          break;
         case Tool.pin:
           final c = o(m.pts.first);
-          canvas.drawCircle(c, 9, Paint()..color = m.color);
-          canvas.drawCircle(
-              c,
-              9,
-              Paint()
-                ..color = Colors.white
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 2);
+          canvas.drawCircle(c, 9, fill);
+          canvas.drawCircle(c, 9, white);
+          break;
+        case Tool.numbers:
+          final c = o(m.pts.first);
+          canvas.drawCircle(c, 13, fill);
+          canvas.drawCircle(c, 13, white);
+          _label(canvas, m.text, c, Colors.white, 13);
           break;
         case Tool.text:
           final tp = TextPainter(
@@ -494,6 +1057,45 @@ class _Painter extends CustomPainter {
             textDirection: TextDirection.ltr,
           )..layout();
           tp.paint(canvas, o(m.pts.first));
+          break;
+        case Tool.sticker:
+          final c = o(m.pts.first);
+          if (m.kind == 'player') {
+            canvas.drawCircle(c, 20, fill);
+            canvas.drawCircle(
+                c,
+                20,
+                Paint()
+                  ..color = Colors.black
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 2.5);
+            _label(canvas, m.text, c, Colors.black, 12);
+          } else if (m.kind == 'call') {
+            final tp = _tp(m.text, Colors.white, 13);
+            final w = tp.width + 34;
+            final rr = RRect.fromRectAndRadius(
+                Rect.fromCenter(center: c, width: w, height: 28),
+                const Radius.circular(14));
+            canvas.drawRRect(rr, Paint()..color = const Color(0xFF131C2E));
+            canvas.drawRRect(rr, paint);
+            canvas.drawCircle(Offset(c.dx - w / 2 + 14, c.dy), 5, fill);
+            tp.paint(canvas,
+                Offset(c.dx - w / 2 + 24, c.dy - tp.height / 2));
+          } else if (m.img != null) {
+            const r = 22.0;
+            final im = m.img!;
+            canvas.save();
+            canvas.clipPath(Path()
+              ..addOval(Rect.fromCircle(center: c, radius: r)));
+            canvas.drawImageRect(
+              im,
+              Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+              Rect.fromCircle(center: c, radius: r),
+              Paint()..filterQuality = FilterQuality.medium,
+            );
+            canvas.restore();
+            canvas.drawCircle(c, r, white);
+          }
           break;
         default:
           break;
