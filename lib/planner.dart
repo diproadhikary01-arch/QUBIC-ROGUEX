@@ -71,10 +71,26 @@ const _calls = <_El>[
   _El('Alert', 'call', Color(0xFFFFA726)),
 ];
 
-// Characters / items / team logos: put the images in assets/elements/, add the
-// folder to pubspec.yaml, then list them here like this:
-// _El('Oscar', 'img', Colors.blue, 'assets/elements/oscar.png'),
-const _assetEls = <_El>[];
+// Characters and items. The color is the tile border. Put matching images in
+// assets/elements/ (and add that folder to pubspec.yaml) and they show up
+// automatically. Until then a lettered tile is used.
+const _assetEls = <_El>[
+  _El('Oscar', 'item', Color(0xFF2F5BE0), 'assets/elements/oscar.png'),
+  _El('Skyler', 'item', Color(0xFF2F5BE0), 'assets/elements/skyler.png'),
+  _El('Elvaro', 'item', Color(0xFF2F5BE0), 'assets/elements/elvaro.png'),
+  _El('Vector', 'item', Color(0xFF2F5BE0), 'assets/elements/vector.png'),
+  _El('Morse', 'item', Color(0xFF2F5BE0), 'assets/elements/morse.png'),
+  _El('Kassie', 'item', Color(0xFF2F5BE0), 'assets/elements/kassie.png'),
+  _El('Launchpad', 'item', Color(0xFF8BC34A), 'assets/elements/launchpad.png'),
+  _El('Big Launchpad', 'item', Color(0xFF8BC34A),
+      'assets/elements/big_launchpad.png'),
+  _El('Pickup', 'item', Color(0xFF3DA5D9), 'assets/elements/pickup.png'),
+  _El('Enemy', 'item', Color(0xFFE0455A), 'assets/elements/enemy.png'),
+  _El('Arsenal', 'item', Color(0xFFE59A1F), 'assets/elements/arsenal.png'),
+  _El('Waggor M.', 'item', Color(0xFFE6B422), 'assets/elements/waggor.png'),
+  _El('Vending Machine', 'item', Color(0xFF9B59D0),
+      'assets/elements/vending.png'),
+];
 
 class _My {
   final String name;
@@ -272,10 +288,33 @@ class _PlannerBodyState extends State<_PlannerBody> {
     try {
       final data = await rootBundle.load(e.asset);
       final img = await decodeImageFromList(data.buffer.asUint8List());
-      addSticker('img', e.label, e.color, img: img);
-    } catch (err) {
-      snack('Could not load ${e.label}: $err');
+      addSticker(e.kind, e.label, e.color, img: img);
+    } catch (_) {
+      // image file not added yet: use the lettered tile
+      addSticker(e.kind, e.label, e.color);
     }
+  }
+
+  Widget itemTile(_El e, {double size = 60}) {
+    final t = e.label.length > 2 ? e.label.substring(0, 2) : e.label;
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: _bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: e.color, width: 2.5),
+      ),
+      child: Image.asset(
+        e.asset,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => Text(t,
+            style: TextStyle(
+                color: e.color, fontWeight: FontWeight.bold, fontSize: 20)),
+      ),
+    );
   }
 
   Future<void> uploadElement(void Function() refresh) async {
@@ -480,14 +519,15 @@ class _PlannerBodyState extends State<_PlannerBody> {
                                   addAssetSticker(e);
                                 },
                                 child: Column(children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Image.asset(e.asset,
-                                        width: 60, height: 60),
-                                  ),
+                                  itemTile(e),
                                   const SizedBox(height: 4),
-                                  Text(e.label,
-                                      style: const TextStyle(fontSize: 12)),
+                                  SizedBox(
+                                    width: 68,
+                                    child: Text(e.label,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(fontSize: 12)),
+                                  ),
                                 ]),
                               ))
                           .toList(),
@@ -1081,6 +1121,34 @@ class _Painter extends CustomPainter {
             canvas.drawCircle(Offset(c.dx - w / 2 + 14, c.dy), 5, fill);
             tp.paint(canvas,
                 Offset(c.dx - w / 2 + 24, c.dy - tp.height / 2));
+          } else if (m.kind == 'item') {
+            final rr = RRect.fromRectAndRadius(
+                Rect.fromCenter(center: c, width: 46, height: 46),
+                const Radius.circular(10));
+            canvas.drawRRect(rr, Paint()..color = const Color(0xFF0A1220));
+            final im = m.img;
+            if (im != null) {
+              canvas.save();
+              canvas.clipRRect(rr);
+              canvas.drawImageRect(
+                im,
+                Rect.fromLTWH(
+                    0, 0, im.width.toDouble(), im.height.toDouble()),
+                Rect.fromCenter(center: c, width: 42, height: 42),
+                Paint()..filterQuality = FilterQuality.medium,
+              );
+              canvas.restore();
+            } else {
+              _label(canvas,
+                  m.text.length > 2 ? m.text.substring(0, 2) : m.text, c,
+                  m.color, 15);
+            }
+            canvas.drawRRect(
+                rr,
+                Paint()
+                  ..color = m.color
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 3);
           } else if (m.img != null) {
             const r = 22.0;
             final im = m.img!;
