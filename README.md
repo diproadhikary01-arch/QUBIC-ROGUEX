@@ -45,6 +45,7 @@ A gaming-focused messenger built for Free Fire squads. Chat, plan matches on the
 - [ ] Room code sharing
 - [ ] Match schedule with RSVP
 - [ ] Polls
+- [ ] Planner character and item images
 - [ ] Team logos in the planner
 - [ ] Save custom planner elements permanently on the device
 
@@ -65,19 +66,24 @@ A gaming-focused messenger built for Free Fire squads. Chat, plan matches on the
 | `lib/upload.dart` | File uploads for chat |
 | `lib/update.dart` | In-app update check |
 | `assets/icon.png` | App logo and icon |
-| `assets/elements/` | Planner character and item images (optional) |
+| `assets/logo.png` | App logo |
 | `.github/workflows/build.yml` | APK build workflow |
 
 ## Setup Notes
 
 The build workflow reads `google-services.json` from the repository root and generates the Firebase configuration automatically. Package name: `com.qubic.roguex`.
 
-To show images in the planner's Characters and items section, put the PNG files in `assets/elements/` and add this to `pubspec.yaml`:
+### Planner character and item images (optional)
+
+The planner's **Characters and items** section shows lettered tiles until you add images. To use real images:
+
+1. Create the folder `assets/elements/` and upload PNG files named `oscar.png`, `skyler.png`, `elvaro.png`, `vector.png`, `morse.png`, `kassie.png`, `launchpad.png`, `big_launchpad.png`, `pickup.png`, `enemy.png`, `arsenal.png`, `waggor.png`, and `vending.png`.
+2. Add the folder to `pubspec.yaml`. Listing `assets/` alone does not include subfolders.
 
 ```yaml
 flutter:
   assets:
-    - assets/icon.png
+    - assets/
     - assets/elements/
 ```
 
