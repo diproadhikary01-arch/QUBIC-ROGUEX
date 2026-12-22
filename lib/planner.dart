@@ -44,10 +44,10 @@ class _PlannerBodyState extends State<_PlannerBody> {
   String? mapId;
   Tool tool = Tool.move;
   Color color = Colors.redAccent;
-  final marks = <Mark>[];
+  final List<Mark> marks = [];
   Mark? current;
 
-  final colors = <Color>[
+  final List<Color> colors = [
     Colors.redAccent,
     Colors.orange,
     Colors.amber,
@@ -260,16 +260,24 @@ class _PlannerBodyState extends State<_PlannerBody> {
             if (!s.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            final docs = s.data!.docs.toList()
-              ..sort((a, b) {
-                final at = a.data()['time'];
-                final bt = b.data()['time'];
-                if (at is Timestamp && bt is Timestamp) {
-                  return at.compareTo(bt);
-                }
-                return 0;
-              });
-            if (docs.isEmpty) {
+
+            // সাধারণ টাইপে কপি করে নিই (টাইপ সমস্যা এড়াতে)
+            final List<Map<String, dynamic>> items = [];
+            for (final d in s.data!.docs) {
+              final m = Map<String, dynamic>.from(d.data());
+              m['__id'] = d.id;
+              items.add(m);
+            }
+            items.sort((x, y) {
+              final at = x['time'];
+              final bt = y['time'];
+              if (at is Timestamp && bt is Timestamp) {
+                return at.compareTo(bt);
+              }
+              return 0;
+            });
+
+            if (items.isEmpty) {
               return Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Text('No map published yet',
@@ -284,14 +292,23 @@ class _PlannerBodyState extends State<_PlannerBody> {
                 ]),
               );
             }
-            final sel = docs.firstWhere((d) => d.id == mapId,
-                orElse: () => docs.first);
+
+            Map<String, dynamic> sel = items.first;
+            for (final it in items) {
+              if (it['__id'] == mapId) {
+                sel = it;
+                break;
+              }
+            }
+            final selId = sel['__id'].toString();
+
             Uint8List? bytes;
             try {
-              bytes = base64Decode((sel.data()['img'] ?? '').toString());
+              bytes = base64Decode((sel['img'] ?? '').toString());
             } catch (_) {
               bytes = null;
             }
+
             return Column(children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
@@ -301,14 +318,13 @@ class _PlannerBodyState extends State<_PlannerBody> {
                   Expanded(
                     child: DropdownButton<String>(
                       isExpanded: true,
-                      value: sel.id,
+                      value: selId,
                       dropdownColor: _card,
                       underline: const SizedBox.shrink(),
-                      items: docs
-                          .map((d) => DropdownMenuItem<String>(
-                              value: d.id,
-                              child: Text(
-                                  (d.data()['name'] ?? 'Map').toString())))
+                      items: items
+                          .map((it) => DropdownMenuItem<String>(
+                              value: it['__id'].toString(),
+                              child: Text((it['name'] ?? 'Map').toString())))
                           .toList(),
                       onChanged: (v) => setState(() {
                         mapId = v;
@@ -326,7 +342,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
                         icon: const Icon(Icons.delete,
                             color: Colors.redAccent),
                         onPressed: () async {
-                          await sel.reference.delete();
+                          await _maps.doc(selId).delete();
                           if (mounted) setState(() => mapId = null);
                         }),
                   ],
