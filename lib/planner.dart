@@ -302,7 +302,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
     for (int i = marks.length - 1; i >= 0; i--) {
       final m = marks[i];
       if (m.single) {
-        if ((m.pts.first - p).distance < 0.07) return i;
+        if ((m.pts.first - p).distance < 0.05) return i;
       } else if (_hit(m, p, 0.04)) {
         return i;
       }
@@ -1235,8 +1235,8 @@ class _Painter extends CustomPainter {
         case Tool.plane:
           final a = o(m.pts.first), b = o(m.pts.last);
           final thin = Paint()
-            ..color = m.color.withOpacity(0.45)
-            ..strokeWidth = 2
+            ..color = m.color.withOpacity(0.75)
+            ..strokeWidth = 3.5
             ..style = PaintingStyle.stroke
             ..strokeCap = StrokeCap.round;
           _dashed(canvas, Path()..moveTo(a.dx, a.dy)..lineTo(b.dx, b.dy),
@@ -1249,8 +1249,8 @@ class _Painter extends CustomPainter {
                 style: TextStyle(
                   fontFamily: ic.fontFamily,
                   package: ic.fontPackage,
-                  fontSize: 26,
-                  color: m.color.withOpacity(0.5),
+                  fontSize: 30,
+                  color: m.color.withOpacity(0.8),
                 ),
               ),
               textDirection: TextDirection.ltr,
@@ -1316,31 +1316,35 @@ class _Painter extends CustomPainter {
           break;
         case Tool.sticker:
           final c = o(m.pts.first);
+          const pr = 13.0; // player circle radius
+          const itemSize = 30.0; // character / item square
+          const imgR = 15.0; // uploaded image radius
           if (m.kind == 'player') {
-            canvas.drawCircle(c, 20, fill);
+            canvas.drawCircle(c, pr, fill);
             canvas.drawCircle(
                 c,
-                20,
+                pr,
                 Paint()
                   ..color = Colors.black
                   ..style = PaintingStyle.stroke
-                  ..strokeWidth = 2.5);
-            _label(canvas, m.text, c, _on(m.color), 12);
+                  ..strokeWidth = 2);
+            _label(canvas, m.text, c, _on(m.color), 9);
           } else if (m.kind == 'call') {
-            final tp = _tp(m.text, Colors.white, 13);
-            final w = tp.width + 34;
+            final tp = _tp(m.text, Colors.white, 10);
+            final w = tp.width + 26;
             final rr = RRect.fromRectAndRadius(
-                Rect.fromCenter(center: c, width: w, height: 28),
-                const Radius.circular(14));
+                Rect.fromCenter(center: c, width: w, height: 22),
+                const Radius.circular(11));
             canvas.drawRRect(rr, Paint()..color = const Color(0xFF131C2E));
             canvas.drawRRect(rr, paint);
-            canvas.drawCircle(Offset(c.dx - w / 2 + 14, c.dy), 5, fill);
+            canvas.drawCircle(Offset(c.dx - w / 2 + 11, c.dy), 4, fill);
             tp.paint(canvas,
-                Offset(c.dx - w / 2 + 24, c.dy - tp.height / 2));
+                Offset(c.dx - w / 2 + 19, c.dy - tp.height / 2));
           } else if (m.kind == 'item') {
             final rr = RRect.fromRectAndRadius(
-                Rect.fromCenter(center: c, width: 52, height: 52),
-                const Radius.circular(10));
+                Rect.fromCenter(
+                    center: c, width: itemSize, height: itemSize),
+                const Radius.circular(8));
             final im = m.img;
             if (im != null) {
               canvas.save();
@@ -1357,28 +1361,27 @@ class _Painter extends CustomPainter {
               canvas.drawRRect(rr, Paint()..color = const Color(0xFF0A1220));
               _label(canvas,
                   m.text.length > 2 ? m.text.substring(0, 2) : m.text, c,
-                  m.color, 15);
+                  m.color, 11);
               canvas.drawRRect(
                   rr,
                   Paint()
                     ..color = m.color
                     ..style = PaintingStyle.stroke
-                    ..strokeWidth = 3);
+                    ..strokeWidth = 2);
             }
           } else if (m.img != null) {
-            const r = 22.0;
             final im = m.img!;
             canvas.save();
             canvas.clipPath(Path()
-              ..addOval(Rect.fromCircle(center: c, radius: r)));
+              ..addOval(Rect.fromCircle(center: c, radius: imgR)));
             canvas.drawImageRect(
               im,
               Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
-              Rect.fromCircle(center: c, radius: r),
+              Rect.fromCircle(center: c, radius: imgR),
               Paint()..filterQuality = FilterQuality.medium,
             );
             canvas.restore();
-            canvas.drawCircle(c, r, white);
+            canvas.drawCircle(c, imgR, white);
           }
           break;
         default:
@@ -1388,7 +1391,7 @@ class _Painter extends CustomPainter {
         final c = o(m.pts.first);
         _dashed(
             canvas,
-            Path()..addOval(Rect.fromCircle(center: c, radius: 32)),
+            Path()..addOval(Rect.fromCircle(center: c, radius: 22)),
             white,
             dash: 6,
             gap: 5);
