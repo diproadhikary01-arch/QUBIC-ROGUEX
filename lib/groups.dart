@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'main.dart';
 import 'squad.dart';
 import 'leaderboard.dart' show adminStream;
+import 'player_details.dart';
 
 final _fs = FirebaseFirestore.instance;
 
@@ -160,6 +161,20 @@ class PrivateTab extends StatelessWidget {
             icon: const Icon(Icons.group_add),
             label: const Text('New private group'),
             onPressed: () => createGroupDialog(context),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.badge),
+            label: const Text('Player Details'),
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const PlayerDetailsPage())),
           ),
         ),
       ),
