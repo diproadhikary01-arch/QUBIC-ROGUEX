@@ -20,6 +20,7 @@ import 'leaderboard.dart';
 import 'notify.dart';
 import 'planner.dart';
 import 'chat_bg.dart';
+import 'staff.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -98,6 +99,7 @@ class _HomeState extends State<Home> {
     startPresence();
     startCalls();
     startNotifications();
+    startStaffListener();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -181,6 +183,7 @@ class _HomeState extends State<Home> {
   @override
   void dispose() {
     stopNotifications();
+    stopStaffListener();
     super.dispose();
   }
 }
@@ -488,13 +491,21 @@ class Inbox extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    n,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          n,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      StaffBadge(uid: d.id),
+                                    ],
                                   ),
                                   if (sub.isNotEmpty)
                                     Text(
@@ -1373,13 +1384,23 @@ class _ChatViewState extends State<ChatView> {
                                       ),
                                     );
                                   },
-                                  child: Text(
-                                    (m['name'] ?? '').toString(),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: kBlue,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        (m['name'] ?? '').toString(),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: kBlue,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      StaffBadge(
+                                        uid: (m['uid'] ?? '').toString(),
+                                        size: 9,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               GestureDetector(
