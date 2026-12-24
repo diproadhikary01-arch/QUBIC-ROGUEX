@@ -217,18 +217,6 @@ class PrivateTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = FirebaseAuth.instance.currentUser!.uid;
     return Stack(children: [
-      Positioned(
-        top: 0,
-        right: -30,
-        child: IgnorePointer(
-          child: Opacity(
-            opacity: 0.07,
-            child: Image.asset('assets/icon.png',
-                width: 220,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-          ),
-        ),
-      ),
       Column(children: [
         const Header('Private', 'Your private groups'),
         Padding(
