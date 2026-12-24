@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
-
-const _blue = Color(0xFF1E90FF);
+import 'staff.dart';
+import 'leaderboard.dart' show adminStream;
 
 class UserProfile extends StatelessWidget {
   final String uid;
@@ -17,11 +17,11 @@ class UserProfile extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF070D18),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _blue, width: 1.2),
-        boxShadow: [BoxShadow(color: _blue.withOpacity(0.3), blurRadius: 12)],
+        border: Border.all(color: kBlue, width: 1.2),
+        boxShadow: [BoxShadow(color: kBlue.withOpacity(0.3), blurRadius: 12)],
       ),
       child: Row(children: [
-        Icon(icon, color: _blue, size: 28),
+        Icon(icon, color: kBlue, size: 28),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -35,6 +35,51 @@ class UserProfile extends StatelessWidget {
                         fontSize: 17, fontWeight: FontWeight.bold)),
               ]),
         ),
+      ]),
+    );
+  }
+
+  // Only the app owner (config/admin) sees this. Rules also block everyone else.
+  Widget _staffPicker(BuildContext context, String current) {
+    Widget chip(String label, String value) {
+      final sel = current == value;
+      return ChoiceChip(
+        label: Text(label),
+        selected: sel,
+        selectedColor: kBlue.withOpacity(0.35),
+        onSelected: (_) async {
+          try {
+            await FirebaseFirestore.instance
+                .collection('users')
+                .doc(uid)
+                .update({'staff': value});
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not change role: $e')));
+            }
+          }
+        },
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF070D18),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: kGold, width: 1.2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Staff role (only you can change this)',
+            style: TextStyle(color: kGold, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, children: [
+          chip('Member', ''),
+          chip('Admin', 'admin'),
+          chip('Owner', 'owner'),
+        ]),
       ]),
     );
   }
@@ -53,11 +98,27 @@ class UserProfile extends StatelessWidget {
           if (!s.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final d = s.data!.data() ?? {};
+          final d = s.data!.data() ?? <String, dynamic>{};
           final name = (d['name'] ?? 'Player').toString();
           final handle = (d['handle'] ?? '').toString();
           final photo = (d['photo'] ?? '').toString();
+          final staff = (d['staff'] ?? '').toString();
           final code = 'QRX${uid.substring(0, 4).toUpperCase()}';
+          final roleText = staff == 'owner'
+              ? 'OWNER'
+              : staff == 'admin'
+                  ? 'ADMIN'
+                  : (d['role'] ?? '').toString();
+
+          ImageProvider? img;
+          if (photo.isNotEmpty) {
+            try {
+              img = MemoryImage(base64Decode(photo));
+            } catch (_) {
+              img = null;
+            }
+          }
+
           return Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -75,15 +136,16 @@ class UserProfile extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.black,
-                    border: Border.all(color: _blue, width: 4),
+                    border: Border.all(color: kBlue, width: 4),
                     boxShadow: [
-                      BoxShadow(color: _blue.withOpacity(0.6), blurRadius: 24)
+                      BoxShadow(color: kBlue.withOpacity(0.6), blurRadius: 24)
                     ],
                   ),
                   child: ClipOval(
-                    child: photo.isEmpty
+                    child: img == null
                         ? Image.asset('assets/icon.png', fit: BoxFit.cover)
-                        : Image.memory(base64Decode(photo),
+                        : Image(
+                            image: img,
                             fit: BoxFit.cover,
                             width: 130,
                             height: 130,
@@ -100,17 +162,27 @@ class UserProfile extends StatelessWidget {
                           fontSize: 26, fontWeight: FontWeight.bold)),
                 ),
                 const SizedBox(width: 6),
-                const Icon(Icons.verified, color: _blue),
+                const Icon(Icons.verified, color: kBlue),
               ]),
+              const SizedBox(height: 6),
+              Center(child: StaffBadge(uid: uid, size: 13)),
               if (handle.isNotEmpty)
-                Center(
-                    child: Text('@$handle',
-                        style: const TextStyle(
-                            fontSize: 16, color: Colors.white70))),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Center(
+                      child: Text('@$handle',
+                          style: const TextStyle(
+                              fontSize: 16, color: Colors.white70))),
+                ),
               const SizedBox(height: 18),
+              StreamBuilder<bool>(
+                stream: adminStream(),
+                builder: (context, a) => a.data == true
+                    ? _staffPicker(context, staff)
+                    : const SizedBox.shrink(),
+              ),
               _row(Icons.badge, 'UID', code),
-              _row(Icons.workspace_premium, 'Squad role',
-                  (d['role'] ?? '').toString()),
+              _row(Icons.workspace_premium, 'Squad role', roleText),
               _row(Icons.emoji_events, 'Rank', (d['rank'] ?? '').toString()),
               _row(Icons.sports_esports, 'Free Fire UID',
                   (d['ffUid'] ?? '').toString()),
