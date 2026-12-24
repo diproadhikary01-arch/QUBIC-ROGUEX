@@ -6,8 +6,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'main.dart';
 import 'squad.dart';
-import 'leaderboard.dart' show adminStream;
 import 'player_details.dart';
+import 'leaderboard.dart' show adminStream;
 
 final _fs = FirebaseFirestore.instance;
 
@@ -148,123 +148,272 @@ class GeneralChat extends StatelessWidget {
 class PrivateTab extends StatelessWidget {
   const PrivateTab({super.key});
 
+  Widget _actionCard({
+    required IconData icon,
+    required String title,
+    required String sub,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 172,
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0B2A52), Color(0xFF07101F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: kBlue, width: 1.4),
+            boxShadow: [
+              BoxShadow(color: kBlue.withOpacity(0.35), blurRadius: 14),
+            ],
+          ),
+          child: Column(children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0A1830),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: kBlue.withOpacity(0.25)),
+              ),
+              child: Icon(icon, color: kBlue, size: 34),
+            ),
+            const SizedBox(height: 8),
+            Text(title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w800, height: 1.15)),
+            const SizedBox(height: 3),
+            Text(sub,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white54, fontSize: 11)),
+            const Spacer(),
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF0A1830),
+                  border: Border.all(color: kBlue),
+                ),
+                child: const Icon(Icons.chevron_right, color: kBlue, size: 20),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = FirebaseAuth.instance.currentUser!.uid;
-    return Column(children: [
-      const Header('Private', 'Your private groups'),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-        child: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.group_add),
-            label: const Text('New private group'),
-            onPressed: () => createGroupDialog(context),
+    return Stack(children: [
+      Positioned(
+        top: 0,
+        right: -30,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: 0.07,
+            child: Image.asset('assets/icon.png',
+                width: 220,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           ),
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-        child: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.badge),
-            label: const Text('Player Details'),
-            onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const PlayerDetailsPage())),
-          ),
+      Column(children: [
+        const Header('Private', 'Your private groups'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+          child: Row(children: [
+            _actionCard(
+              icon: Icons.groups,
+              title: 'Create Private Group',
+              sub: 'Start a new group',
+              onTap: () => createGroupDialog(context),
+            ),
+            const SizedBox(width: 12),
+            _actionCard(
+              icon: Icons.badge,
+              title: 'Player Database',
+              sub: 'View player details',
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const PlayerDetailsPage())),
+            ),
+          ]),
         ),
-      ),
-      Expanded(
-        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _fs.collection('groups').snapshots(),
-          builder: (c, s) {
-            if (s.hasError) {
-              return const Center(child: Text('Could not load groups'));
-            }
-            if (!s.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final docs = s.data!.docs.toList();
-            docs.sort((a, b) {
-              final am = ((a.data()['members'] as List?) ?? []).contains(me);
-              final bm = ((b.data()['members'] as List?) ?? []).contains(me);
-              if (am == bm) return 0;
-              return am ? -1 : 1;
-            });
-            if (docs.isEmpty) {
-              return const Center(
-                  child: Text('No groups yet',
-                      style: TextStyle(color: Colors.white54)));
-            }
-            return ListView(
-              padding: const EdgeInsets.all(14),
-              children: docs.map((d) {
-                final g = d.data();
-                final n = (g['name'] ?? 'Group').toString();
-                final members = (g['members'] as List?) ?? [];
-                final isMember = members.contains(me);
-                return GestureDetector(
-                  onTap: () {
-                    if (!isMember) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text(
-                                  'Locked. Ask the group admin to add you.')));
-                      return;
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+          child: Row(children: [
+            Expanded(
+                child: Container(
+                    height: 1, color: kBlue.withOpacity(0.35))),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: Text('//',
+                  style: TextStyle(
+                      color: kBlue,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic)),
+            ),
+            Expanded(
+                child: Container(
+                    height: 1, color: kBlue.withOpacity(0.35))),
+          ]),
+        ),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _fs.collection('groups').snapshots(),
+            builder: (c, s) {
+              if (s.hasError) {
+                return const Center(child: Text('Could not load groups'));
+              }
+              if (!s.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final docs = s.data!.docs.toList();
+              docs.sort((a, b) {
+                final am =
+                    ((a.data()['members'] as List?) ?? []).contains(me);
+                final bm =
+                    ((b.data()['members'] as List?) ?? []).contains(me);
+                if (am == bm) return 0;
+                return am ? -1 : 1;
+              });
+              if (docs.isEmpty) {
+                return const Center(
+                    child: Text('No groups yet',
+                        style: TextStyle(color: Colors.white54)));
+              }
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                children: docs.map((d) {
+                  final g = d.data();
+                  final n = (g['name'] ?? 'Group').toString();
+                  final members = (g['members'] as List?) ?? [];
+                  final isMember = members.contains(me);
+                  final photo = (g['photo'] ?? '').toString();
+                  ImageProvider? logo;
+                  if (photo.isNotEmpty) {
+                    try {
+                      logo = MemoryImage(base64Decode(photo));
+                    } catch (_) {
+                      logo = null;
                     }
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => GroupChat(d.id, n, g)));
-                  },
-                  child: Opacity(
-                    opacity: isMember ? 1 : 0.55,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: kCard,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                            color: isMember
-                                ? kBlue.withOpacity(0.6)
-                                : Colors.white24),
-                      ),
-                      child: Row(children: [
-                        groupAvatar((g['photo'] ?? '').toString()),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(n,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.bold)),
-                                Text(
-                                    isMember
-                                        ? '${members.length} members'
-                                        : 'Private group',
-                                    style: const TextStyle(
-                                        color: Colors.white54)),
-                              ]),
+                  }
+                  return GestureDetector(
+                    onTap: () {
+                      if (!isMember) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text(
+                                    'Locked. Ask the group admin to add you.')));
+                        return;
+                      }
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => GroupChat(d.id, n, g)));
+                    },
+                    child: Opacity(
+                      opacity: isMember ? 1 : 0.55,
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0B2244), Color(0xFF07101F)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                              color: isMember ? kBlue : Colors.white24,
+                              width: 1.3),
+                          boxShadow: isMember
+                              ? [
+                                  BoxShadow(
+                                      color: kBlue.withOpacity(0.3),
+                                      blurRadius: 12)
+                                ]
+                              : null,
                         ),
-                        Icon(isMember ? Icons.chevron_right : Icons.lock,
-                            color: isMember ? kBlue : Colors.white54),
-                      ]),
+                        child: Row(children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.black,
+                              image: logo == null
+                                  ? null
+                                  : DecorationImage(
+                                      image: logo, fit: BoxFit.cover),
+                            ),
+                            child: logo == null
+                                ? const Icon(Icons.groups,
+                                    color: kBlue, size: 28)
+                                : null,
+                          ),
+                          Container(
+                            width: 1,
+                            height: 44,
+                            margin:
+                                const EdgeInsets.symmetric(horizontal: 14),
+                            color: Colors.white12,
+                          ),
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(n,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 4),
+                                  Row(children: [
+                                    const Icon(Icons.groups,
+                                        size: 16, color: kBlue),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                        isMember
+                                            ? '${members.length} MEMBERS'
+                                            : 'PRIVATE GROUP',
+                                        style: const TextStyle(
+                                            color: Colors.white60,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            letterSpacing: 0.5)),
+                                  ]),
+                                ]),
+                          ),
+                          Icon(
+                              isMember ? Icons.chevron_right : Icons.lock,
+                              color: isMember ? kBlue : Colors.white54,
+                              size: isMember ? 30 : 22),
+                        ]),
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
-            );
-          },
+                  );
+                }).toList(),
+              );
+            },
+          ),
         ),
-      ),
+      ]),
     ]);
   }
 }
@@ -507,9 +656,8 @@ class MembersPage extends StatelessWidget {
                       leading:
                           const Icon(Icons.person, color: Colors.white70),
                       title: Text((d['name'] ?? '...').toString()),
-                      // Only the group admin sees who the admin is
                       subtitle: (isAdmin && uid == g['admin'])
-                          ? const Text('Admin')
+                          ? const Text('Admin (you)')
                           : null,
                       trailing: (isAdmin && uid != me)
                           ? IconButton(
