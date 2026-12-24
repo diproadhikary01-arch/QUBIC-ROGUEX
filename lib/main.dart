@@ -19,6 +19,7 @@ import 'groups.dart';
 import 'leaderboard.dart';
 import 'notify.dart';
 import 'planner.dart';
+import 'chat_bg.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -28,22 +29,8 @@ const kBg = Color(0xFF050A14);
 const kCard = Color(0xFF0A1220);
 const kGold = Color(0xFFFFC107);
 
-Widget _errorBox(FlutterErrorDetails d) {
-  return Material(
-    color: const Color(0xFF050A14),
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Text(
-        'Error:\n${d.exceptionAsString()}',
-        style: const TextStyle(color: Colors.redAccent, fontSize: 12),
-      ),
-    ),
-  );
-}
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  ErrorWidget.builder = _errorBox;
 
   await Firebase.initializeApp(
     options: firebaseOptions,
@@ -133,7 +120,10 @@ class _HomeState extends State<Home> {
       backgroundColor: kBg,
       body: SafeArea(
         bottom: false,
-        child: pages[i],
+        child: IndexedStack(
+          index: i,
+          children: pages,
+        ),
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -333,6 +323,63 @@ Widget avatar(
 class Inbox extends StatelessWidget {
   const Inbox({super.key});
 
+  // Profile button: shows the user's own picture
+  Widget _profileButton(BuildContext context, String me) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: db.collection('users').doc(me).snapshots(),
+      builder: (context, s) {
+        final u = s.data?.data() ?? <String, dynamic>{};
+        final photo = (u['photo'] ?? '').toString();
+        ImageProvider? image;
+        if (photo.isNotEmpty) {
+          try {
+            image = MemoryImage(base64Decode(photo));
+          } catch (_) {
+            image = null;
+          }
+        }
+        return GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  backgroundColor: kBg,
+                  appBar: AppBar(
+                    backgroundColor: const Color(0xFF06182E),
+                    title: const Text('Profile'),
+                  ),
+                  body: const SafeArea(child: Profile()),
+                ),
+              ),
+            );
+          },
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: kCard,
+              border: Border.all(color: kBlue, width: 2),
+              image: image == null
+                  ? null
+                  : DecorationImage(image: image, fit: BoxFit.cover),
+              boxShadow: [
+                BoxShadow(
+                  color: kBlue.withOpacity(0.45),
+                  blurRadius: 10,
+                ),
+              ],
+            ),
+            child: image == null
+                ? const Icon(Icons.person, color: kBlue)
+                : null,
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = auth.currentUser?.uid;
@@ -346,39 +393,7 @@ class Inbox extends StatelessWidget {
         Header(
           'Inbox',
           'Your messages',
-          trailing: GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => Scaffold(
-                    backgroundColor: kBg,
-                    appBar: AppBar(
-                      backgroundColor: const Color(0xFF06182E),
-                      title: const Text('Profile'),
-                    ),
-                    body: const SafeArea(child: Profile()),
-                  ),
-                ),
-              );
-            },
-            child: Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: kCard,
-                border: Border.all(color: kBlue, width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: kBlue.withOpacity(0.4),
-                    blurRadius: 8,
-                  ),
-                ],
-              ),
-              child: const Icon(Icons.person, color: kBlue),
-            ),
-          ),
+          trailing: _profileButton(context, me),
         ),
         Expanded(
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -441,15 +456,17 @@ class Inbox extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: kCard,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: kBlue.withOpacity(0.6),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0B2244), Color(0xFF07101F)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
                           ),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: kBlue, width: 1.3),
                           boxShadow: [
                             BoxShadow(
-                              color: kBlue.withOpacity(0.15),
-                              blurRadius: 10,
+                              color: kBlue.withOpacity(0.3),
+                              blurRadius: 12,
                             ),
                           ],
                         ),
@@ -473,9 +490,10 @@ class Inbox extends StatelessWidget {
                                 children: [
                                   Text(
                                     n,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                   if (sub.isNotEmpty)
@@ -491,6 +509,7 @@ class Inbox extends StatelessWidget {
                             const Icon(
                               Icons.chevron_right,
                               color: kBlue,
+                              size: 28,
                             ),
                           ],
                         ),
@@ -1255,231 +1274,240 @@ class _ChatViewState extends State<ChatView> {
       return const Center(child: Text('Please sign in'));
     }
 
-    return Column(
+    return Stack(
       children: [
-        Expanded(
-          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: msgs
-                .orderBy('time', descending: true)
-                .limit(100)
-                .snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return const Center(
-                  child: Text('Could not load messages'),
-                );
-              }
+        // animated background behind every chat
+        const Positioned.fill(child: ChatBackground()),
+        Column(
+          children: [
+            Expanded(
+              child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: msgs
+                    .orderBy('time', descending: true)
+                    .limit(100)
+                    .snapshots(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Center(
+                      child: Text('Could not load messages'),
+                    );
+                  }
 
-              if (!snapshot.hasData) {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
-              }
+                  if (!snapshot.hasData) {
+                    return const Center(
+                      child: CircularProgressIndicator(),
+                    );
+                  }
 
-              final docs = snapshot.data!.docs;
+                  final docs = snapshot.data!.docs;
 
-              if (docs.isEmpty) {
-                return const Center(
-                  child: Text(
-                    'No messages yet. Say hi!',
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                );
-              }
-
-              return ListView.builder(
-                reverse: true,
-                padding: const EdgeInsets.all(10),
-                itemCount: docs.length,
-                itemBuilder: (context, i) {
-                  final m = docs[i].data();
-                  final mine = m['uid'] == me;
-
-                  final mentions = (m['mentions'] as List?) ?? [];
-                  final isMentioned = mentions.contains(me);
-
-                  return Align(
-                    alignment: mine
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 3),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+                  if (docs.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'No messages yet. Say hi!',
+                        style: TextStyle(color: Colors.white54),
                       ),
-                      constraints: BoxConstraints(
-                        maxWidth: MediaQuery.of(context).size.width * 0.75,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: mine
-                            ? const LinearGradient(
-                                colors: [
-                                  Color(0xFF0A84FF),
-                                  Color(0xFF0050E6),
-                                ],
-                              )
-                            : null,
-                        color: mine ? null : const Color(0xFF131C2E),
-                        border: isMentioned
-                            ? Border.all(color: kGold, width: 1.5)
-                            : null,
-                        borderRadius: BorderRadius.only(
-                          topLeft: const Radius.circular(18),
-                          topRight: const Radius.circular(18),
-                          bottomLeft: Radius.circular(mine ? 18 : 4),
-                          bottomRight: Radius.circular(mine ? 4 : 18),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (!mine)
-                            GestureDetector(
-                              onTap: () {
-                                final uid = (m['uid'] ?? '').toString();
-                                if (uid.isEmpty) return;
+                    );
+                  }
 
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => UserProfile(uid),
-                                  ),
-                                );
-                              },
-                              child: Text(
-                                (m['name'] ?? '').toString(),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: kBlue,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          GestureDetector(
-                            onLongPress: () {
-                              messageMenu(docs[i].id, m, mine);
-                            },
-                            child: content(m),
+                  return ListView.builder(
+                    reverse: true,
+                    padding: const EdgeInsets.all(10),
+                    itemCount: docs.length,
+                    itemBuilder: (context, i) {
+                      final m = docs[i].data();
+                      final mine = m['uid'] == me;
+
+                      final mentions = (m['mentions'] as List?) ?? [];
+                      final isMentioned = mentions.contains(me);
+
+                      return Align(
+                        alignment: mine
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                          if (m['edited'] == true)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 4),
-                              child: Text(
-                                'edited',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.white54,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
+                          constraints: BoxConstraints(
+                            maxWidth:
+                                MediaQuery.of(context).size.width * 0.75,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: mine
+                                ? const LinearGradient(
+                                    colors: [
+                                      Color(0xFF0A84FF),
+                                      Color(0xFF0050E6),
+                                    ],
+                                  )
+                                : null,
+                            color: mine
+                                ? null
+                                : const Color(0xFF131C2E).withOpacity(0.93),
+                            border: isMentioned
+                                ? Border.all(color: kGold, width: 1.5)
+                                : null,
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(18),
+                              topRight: const Radius.circular(18),
+                              bottomLeft: Radius.circular(mine ? 18 : 4),
+                              bottomRight: Radius.circular(mine ? 4 : 18),
                             ),
-                          reactionsRow(m),
-                        ],
-                      ),
-                    ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (!mine)
+                                GestureDetector(
+                                  onTap: () {
+                                    final uid = (m['uid'] ?? '').toString();
+                                    if (uid.isEmpty) return;
+
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => UserProfile(uid),
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    (m['name'] ?? '').toString(),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: kBlue,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              GestureDetector(
+                                onLongPress: () {
+                                  messageMenu(docs[i].id, m, mine);
+                                },
+                                child: content(m),
+                              ),
+                              if (m['edited'] == true)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    'edited',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.white54,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ),
+                              reactionsRow(m),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
-        ),
-
-        if (uploading)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                SizedBox(width: 10),
-                Text(
-                  'Uploading...',
-                  style: TextStyle(color: Colors.white60),
-                ),
-              ],
+              ),
             ),
-          ),
 
-        // ================= KEYBOARD SAFE MESSAGE INPUT =================
-
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: kCard,
-                      borderRadius: BorderRadius.circular(30),
-                      border: Border.all(
-                        color: kBlue.withOpacity(0.6),
-                      ),
+            if (uploading)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                    child: TextField(
-                      controller: ctrl,
-                      onSubmitted: (_) => send(),
-                      decoration: InputDecoration(
-                        hintText: 'Message...',
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 14,
-                        ),
-                        suffixIcon: IconButton(
-                          icon: const Icon(
-                            Icons.attach_file,
-                            color: kBlue,
-                          ),
-                          onPressed: uploading ? null : attachMenu,
-                        ),
-                      ),
+                    SizedBox(width: 10),
+                    Text(
+                      'Uploading...',
+                      style: TextStyle(color: Colors.white60),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: (uploading || sending) ? null : send,
-                  child: Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFF00A2FF),
-                          Color(0xFF0050E6),
-                        ],
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: kBlue.withOpacity(0.5),
-                          blurRadius: 12,
+              ),
+
+            // ================= KEYBOARD SAFE MESSAGE INPUT =================
+
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: kCard,
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(
+                            color: kBlue.withOpacity(0.6),
+                          ),
                         ),
-                      ],
-                    ),
-                    child: sending
-                        ? const Padding(
-                            padding: EdgeInsets.all(14),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                        child: TextField(
+                          controller: ctrl,
+                          onSubmitted: (_) => send(),
+                          decoration: InputDecoration(
+                            hintText: 'Message...',
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 14,
                             ),
-                          )
-                        : const Icon(
-                            Icons.send,
-                            color: Colors.white,
+                            suffixIcon: IconButton(
+                              icon: const Icon(
+                                Icons.attach_file,
+                                color: kBlue,
+                              ),
+                              onPressed: uploading ? null : attachMenu,
+                            ),
                           ),
-                  ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: (uploading || sending) ? null : send,
+                      child: Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0xFF00A2FF),
+                              Color(0xFF0050E6),
+                            ],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: kBlue.withOpacity(0.5),
+                              blurRadius: 12,
+                            ),
+                          ],
+                        ),
+                        child: sending
+                            ? const Padding(
+                                padding: EdgeInsets.all(14),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.send,
+                                color: Colors.white,
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ],
     );
