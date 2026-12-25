@@ -136,7 +136,7 @@ class GeneralChat extends StatelessWidget {
               ),
             ]),
           ),
-          const Expanded(child: ChatView('squad_room')),
+          const Expanded(child: ChatView('squad_room', compact: true)),
         ]);
       },
     );
