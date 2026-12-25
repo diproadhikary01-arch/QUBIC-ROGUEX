@@ -436,7 +436,7 @@ class Inbox extends StatelessWidget {
                     final n = (u['name'] ?? '?').toString();
 
                     final sub =
-                        ('${u['rank'] ?? ''} ${u['role'] ?? ''}'.trim() +
+                        ('${u['role'] ?? ''}'.trim() +
                                 (isOnline(u) ? '  • Online' : ''))
                             .trim();
 
@@ -628,7 +628,9 @@ class ImageViewer extends StatelessWidget {
 class ChatView extends StatefulWidget {
   final String chatId;
 
-  const ChatView(this.chatId, {super.key});
+  final bool compact;
+
+  const ChatView(this.chatId, {this.compact = false, super.key});
 
   @override
   State<ChatView> createState() => _ChatViewState();
@@ -639,6 +641,8 @@ class _ChatViewState extends State<ChatView> {
 
   bool uploading = false;
   bool sending = false;
+
+  double get _fs => widget.compact ? 13.0 : 15.0;
 
   CollectionReference<Map<String, dynamic>> get msgs {
     if (widget.chatId.startsWith('groups/')) {
@@ -898,10 +902,10 @@ class _ChatViewState extends State<ChatView> {
               onTap: () => open(url),
               child: Text(
                 raw,
-                style: const TextStyle(
-                  color: Color(0xFF7CC4FF),
+                style: TextStyle(
+                  color: const Color(0xFF7CC4FF),
                   decoration: TextDecoration.underline,
-                  fontSize: 15,
+                  fontSize: _fs,
                 ),
               ),
             ),
@@ -918,7 +922,7 @@ class _ChatViewState extends State<ChatView> {
 
     final body = Text.rich(
       TextSpan(children: spans),
-      style: const TextStyle(fontSize: 15),
+      style: TextStyle(fontSize: _fs),
     );
 
     if (!announce) return body;
@@ -1389,8 +1393,8 @@ class _ChatViewState extends State<ChatView> {
                                     children: [
                                       Text(
                                         (m['name'] ?? '').toString(),
-                                        style: const TextStyle(
-                                          fontSize: 11,
+                                        style: TextStyle(
+                                          fontSize: widget.compact ? 10 : 11,
                                           color: kBlue,
                                           fontWeight: FontWeight.bold,
                                         ),
