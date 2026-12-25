@@ -4,7 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
 import 'staff.dart';
-import 'leaderboard.dart' show adminStream;
 
 class UserProfile extends StatelessWidget {
   final String uid;
@@ -39,13 +38,12 @@ class UserProfile extends StatelessWidget {
     );
   }
 
-  // Only the app owner (config/admin) sees this. Rules also block everyone else.
+  // Only the single app owner sees this. Rules also block everyone else.
   Widget _staffPicker(BuildContext context, String current) {
     Widget chip(String label, String value) {
-      final sel = current == value;
       return ChoiceChip(
         label: Text(label),
-        selected: sel,
+        selected: current == value,
         selectedColor: kBlue.withOpacity(0.35),
         onSelected: (_) async {
           try {
@@ -72,13 +70,16 @@ class UserProfile extends StatelessWidget {
         border: Border.all(color: kGold, width: 1.2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Staff role (only you can change this)',
+        const Text('Staff role (only the Owner can change this)',
             style: TextStyle(color: kGold, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        const Text(
+            'Admin can manage maps, leaderboard, announcements and player details.',
+            style: TextStyle(color: Colors.white54, fontSize: 12)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, children: [
           chip('Member', ''),
           chip('Admin', 'admin'),
-          chip('Owner', 'owner'),
         ]),
       ]),
     );
@@ -104,11 +105,6 @@ class UserProfile extends StatelessWidget {
           final photo = (d['photo'] ?? '').toString();
           final staff = (d['staff'] ?? '').toString();
           final code = 'QRX${uid.substring(0, 4).toUpperCase()}';
-          final roleText = staff == 'owner'
-              ? 'OWNER'
-              : staff == 'admin'
-                  ? 'ADMIN'
-                  : (d['role'] ?? '').toString();
 
           ImageProvider? img;
           if (photo.isNotEmpty) {
@@ -175,15 +171,26 @@ class UserProfile extends StatelessWidget {
                               fontSize: 16, color: Colors.white70))),
                 ),
               const SizedBox(height: 18),
-              StreamBuilder<bool>(
-                stream: adminStream(),
-                builder: (context, a) => a.data == true
-                    ? _staffPicker(context, staff)
-                    : const SizedBox.shrink(),
-              ),
+              if (uid != me)
+                StreamBuilder<bool>(
+                  stream: ownerStream(),
+                  builder: (context, a) => a.data == true
+                      ? _staffPicker(context, staff)
+                      : const SizedBox.shrink(),
+                ),
               _row(Icons.badge, 'UID', code),
-              _row(Icons.workspace_premium, 'Squad role', roleText),
-              _row(Icons.emoji_events, 'Rank', (d['rank'] ?? '').toString()),
+              ValueListenableBuilder<Map<String, String>>(
+                valueListenable: staffMap,
+                builder: (context, m, _) {
+                  final st = m[uid];
+                  final roleText = st == 'owner'
+                      ? 'OWNER'
+                      : st == 'admin'
+                          ? 'ADMIN'
+                          : (d['role'] ?? '').toString();
+                  return _row(Icons.workspace_premium, 'Role', roleText);
+                },
+              ),
               _row(Icons.sports_esports, 'Free Fire UID',
                   (d['ffUid'] ?? '').toString()),
               if (uid != me)
