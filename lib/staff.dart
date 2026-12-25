@@ -1,32 +1,98 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// uid -> 'owner' | 'admin' (only staff are in the map)
+final _fs = FirebaseFirestore.instance;
+
+/// uid -> 'owner' | 'admin'. There is exactly one owner (config/admin).
 final ValueNotifier<Map<String, String>> staffMap =
     ValueNotifier<Map<String, String>>({});
 
-StreamSubscription? _staffSub;
+StreamSubscription? _usersSub;
+StreamSubscription? _ownerSub;
+String _ownerUid = '';
+Set<String> _admins = {};
+
+void _rebuild() {
+  final m = <String, String>{};
+  for (final id in _admins) {
+    m[id] = 'admin';
+  }
+  if (_ownerUid.isNotEmpty) m[_ownerUid] = 'owner';
+  staffMap.value = m;
+}
 
 void startStaffListener() {
-  _staffSub?.cancel();
-  _staffSub = FirebaseFirestore.instance
-      .collection('users')
-      .snapshots()
-      .listen((s) {
-    final m = <String, String>{};
+  _usersSub?.cancel();
+  _ownerSub?.cancel();
+  _ownerSub = _fs.collection('config').doc('admin').snapshots().listen((d) {
+    _ownerUid = (d.data()?['uid'] ?? '').toString();
+    _rebuild();
+  }, onError: (_) {});
+  _usersSub = _fs.collection('users').snapshots().listen((s) {
+    final a = <String>{};
     for (final d in s.docs) {
-      final st = (d.data()['staff'] ?? '').toString();
-      if (st == 'owner' || st == 'admin') m[d.id] = st;
+      if ((d.data()['staff'] ?? '').toString() == 'admin') a.add(d.id);
     }
-    staffMap.value = m;
+    _admins = a;
+    _rebuild();
   }, onError: (_) {});
 }
 
 void stopStaffListener() {
-  _staffSub?.cancel();
-  _staffSub = null;
+  _usersSub?.cancel();
+  _ownerSub?.cancel();
+  _usersSub = null;
+  _ownerSub = null;
+  _ownerUid = '';
+  _admins = {};
   staffMap.value = {};
+}
+
+/// True only for the one app owner (config/admin).
+Stream<bool> ownerStream() {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  return _fs
+      .collection('config')
+      .doc('admin')
+      .snapshots()
+      .map((d) => d.data()?['uid'] == uid)
+      .handleError((_) {});
+}
+
+/// True for the owner AND for anyone given the Admin role.
+/// Use this for maps, leaderboard, announcements and other management.
+Stream<bool> managerStream() {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  late StreamController<bool> c;
+  StreamSubscription? a;
+  StreamSubscription? b;
+  bool owner = false, staff = false;
+  void emit() {
+    if (!c.isClosed) c.add(owner || staff);
+  }
+
+  c = StreamController<bool>(
+    onListen: () {
+      a = ownerStream().listen((v) {
+        owner = v;
+        emit();
+      }, onError: (_) {});
+      if (uid != null) {
+        b = _fs.collection('users').doc(uid).snapshots().listen((d) {
+          final st = (d.data()?['staff'] ?? '').toString();
+          staff = st == 'admin' || st == 'owner';
+          emit();
+        }, onError: (_) {});
+      }
+    },
+    onCancel: () {
+      a?.cancel();
+      b?.cancel();
+    },
+  );
+  return c.stream;
 }
 
 /// Small OWNER / ADMIN tag. Shows nothing for normal members.
