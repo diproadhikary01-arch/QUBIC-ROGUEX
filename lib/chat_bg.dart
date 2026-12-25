@@ -1,8 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Slow animated background used behind every chat.
-/// Glowing blue orbs drift around and small particles float upward.
+/// Chat background: dark hex grid, a slow light sweep and pulsing nodes.
 class ChatBackground extends StatefulWidget {
   const ChatBackground({super.key});
 
@@ -17,7 +16,7 @@ class _ChatBackgroundState extends State<ChatBackground>
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(seconds: 24))
+    _c = AnimationController(vsync: this, duration: const Duration(seconds: 9))
       ..repeat();
   }
 
@@ -30,55 +29,29 @@ class _ChatBackgroundState extends State<ChatBackground>
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) => CustomPaint(
-            size: Size.infinite,
-            painter: _BgPainter(_c.value),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // painted once, not repainted every frame
+          const RepaintBoundary(
+            child: CustomPaint(painter: _GridPainter()),
           ),
-        ),
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, _) => CustomPaint(
+                painter: _SweepPainter(_c.value),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Orb {
-  final double x, y, r, phase;
-  final int k;
-  final Color color;
-  const _Orb(this.x, this.y, this.r, this.phase, this.k, this.color);
-}
-
-class _Dot {
-  final double x, seed, size;
-  final int k;
-  const _Dot(this.x, this.seed, this.size, this.k);
-}
-
-class _BgPainter extends CustomPainter {
-  final double t;
-  _BgPainter(this.t);
-
-  static const _orbs = <_Orb>[
-    _Orb(0.2, 0.2, 0.55, 0.0, 1, Color(0xFF1E90FF)),
-    _Orb(0.85, 0.35, 0.5, 0.3, 1, Color(0xFF0050E6)),
-    _Orb(0.3, 0.75, 0.6, 0.6, 1, Color(0xFF00A2FF)),
-    _Orb(0.8, 0.9, 0.45, 0.85, 2, Color(0xFF3A3FE0)),
-  ];
-
-  static final List<_Dot> _dots = () {
-    final r = math.Random(11);
-    return List.generate(
-      22,
-      (_) => _Dot(
-        r.nextDouble(),
-        r.nextDouble(),
-        1.2 + r.nextDouble() * 2.2,
-        1 + r.nextInt(3),
-      ),
-    );
-  }();
+class _GridPainter extends CustomPainter {
+  const _GridPainter();
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -89,43 +62,103 @@ class _BgPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF050A14), Color(0xFF06142B), Color(0xFF050A14)],
+          colors: [Color(0xFF050A14), Color(0xFF040812)],
         ).createShader(rect),
     );
 
-    final base = s.shortestSide;
-    for (final o in _orbs) {
-      final a = 2 * math.pi * (t * o.k + o.phase);
-      final cx = (o.x + 0.10 * math.sin(a)) * s.width;
-      final cy = (o.y + 0.08 * math.cos(a)) * s.height;
-      final radius = o.r * base;
-      canvas.drawCircle(
-        Offset(cx, cy),
-        radius,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              o.color.withOpacity(0.22),
-              o.color.withOpacity(0.0),
-            ],
-          ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: radius)),
-      );
+    const r = 26.0;
+    final h = math.sqrt(3) * r;
+    final path = Path();
+    int col = 0;
+    for (double x = 0; x < s.width + r * 2; x += r * 1.5, col++) {
+      final off = col.isOdd ? h / 2 : 0.0;
+      for (double y = -h; y < s.height + h; y += h) {
+        final cx = x;
+        final cy = y + off;
+        for (int i = 0; i < 6; i++) {
+          final a = math.pi / 3 * i;
+          final px = cx + r * math.cos(a);
+          final py = cy + r * math.sin(a);
+          if (i == 0) {
+            path.moveTo(px, py);
+          } else {
+            path.lineTo(px, py);
+          }
+        }
+        path.close();
+      }
     }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0xFF1E90FF).withOpacity(0.07),
+    );
+  }
 
-    for (final d in _dots) {
-      final life = (t * d.k + d.seed) % 1.0;
-      final y = s.height * (1.05 - life * 1.1);
-      final x = (d.x + 0.02 * math.sin(2 * math.pi * (life * 2 + d.seed))) *
-          s.width;
-      final alpha = math.sin(math.pi * life).clamp(0.0, 1.0) * 0.45;
+  @override
+  bool shouldRepaint(covariant _GridPainter old) => false;
+}
+
+class _SweepPainter extends CustomPainter {
+  final double t;
+  _SweepPainter(this.t);
+
+  static const _nodes = <Offset>[
+    Offset(0.15, 0.18),
+    Offset(0.78, 0.12),
+    Offset(0.9, 0.46),
+    Offset(0.22, 0.58),
+    Offset(0.6, 0.78),
+    Offset(0.12, 0.9),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    // diagonal light band moving across the screen
+    final travel = s.width + s.height + 400;
+    final pos = -200 + t * travel;
+    canvas.save();
+    canvas.translate(pos, 0);
+    canvas.rotate(0.45);
+    const bandW = 150.0;
+    final band = Rect.fromLTWH(-bandW / 2, -s.height, bandW, s.height * 3);
+    canvas.drawRect(
+      band,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            const Color(0xFF1E90FF).withOpacity(0.0),
+            const Color(0xFF1E90FF).withOpacity(0.09),
+            const Color(0xFF1E90FF).withOpacity(0.0),
+          ],
+        ).createShader(band),
+    );
+    canvas.restore();
+
+    // pulsing nodes
+    for (int i = 0; i < _nodes.length; i++) {
+      final n = _nodes[i];
+      final pulse =
+          0.5 + 0.5 * math.sin(2 * math.pi * (t * 2 + i / _nodes.length));
+      final c = Offset(n.dx * s.width, n.dy * s.height);
       canvas.drawCircle(
-        Offset(x, y),
-        d.size,
-        Paint()..color = const Color(0xFF7CC4FF).withOpacity(alpha),
+        c,
+        3 + pulse * 2,
+        Paint()..color = const Color(0xFF7CC4FF).withOpacity(0.10 + 0.22 * pulse),
+      );
+      canvas.drawCircle(
+        c,
+        8 + pulse * 10,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = const Color(0xFF1E90FF).withOpacity(0.18 * (1 - pulse)),
       );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _BgPainter old) => old.t != t;
+  bool shouldRepaint(covariant _SweepPainter old) => old.t != t;
 }
