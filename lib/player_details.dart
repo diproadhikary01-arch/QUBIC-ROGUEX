@@ -64,17 +64,6 @@ Future<void> downloadPhoto(
   }
 }
 
-String _detailsText(Map<String, dynamic> d) {
-  String g(String k) => (d[k] ?? '').toString();
-  return 'Name: ${g('name')}\n'
-      'IGN: ${g('ign')}\n'
-      'Free Fire UID: ${g('ffUid')}\n'
-      'Role: ${g('role')}\n'
-      'Location: ${g('location')}\n'
-      'Birthdate: ${g('birth')}\n'
-      'Gmail: ${g('gmail')}';
-}
-
 // ================= MAIN PAGE =================
 
 class PlayerDetailsPage extends StatelessWidget {
@@ -292,7 +281,7 @@ class PlayerDetailView extends StatelessWidget {
   final Map<String, dynamic> d;
   const PlayerDetailView(this.uid, this.d, {super.key});
 
-  Widget row(IconData i, String label, String v) {
+  Widget row(BuildContext context, IconData i, String label, String v) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -316,6 +305,17 @@ class PlayerDetailView extends StatelessWidget {
                         fontSize: 16, fontWeight: FontWeight.bold)),
               ]),
         ),
+        if (v.isNotEmpty)
+          IconButton(
+            tooltip: 'Copy $label',
+            icon: const Icon(Icons.copy, size: 20, color: kBlue),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: v));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text('$label copied'),
+                  duration: const Duration(seconds: 1)));
+            },
+          ),
       ]),
     );
   }
@@ -329,15 +329,6 @@ class PlayerDetailView extends StatelessWidget {
         backgroundColor: const Color(0xFF06182E),
         title: Text(g('name').isEmpty ? 'Player' : g('name')),
         actions: [
-          IconButton(
-            tooltip: 'Copy details',
-            icon: const Icon(Icons.copy, color: kBlue),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: _detailsText(d)));
-              ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Details copied')));
-            },
-          ),
           IconButton(
             tooltip: 'Download photo',
             icon: const Icon(Icons.download, color: kBlue),
@@ -389,13 +380,13 @@ class PlayerDetailView extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Center(child: _pic(g('photo'), r: 56)),
         const SizedBox(height: 16),
-        row(Icons.badge, 'Name', g('name')),
-        row(Icons.sports_esports, 'In-game name (IGN)', g('ign')),
-        row(Icons.tag, 'Free Fire UID', g('ffUid')),
-        row(Icons.workspace_premium, 'Role', g('role')),
-        row(Icons.location_on, 'Location', g('location')),
-        row(Icons.cake, 'Birthdate', g('birth')),
-        row(Icons.email, 'Gmail', g('gmail')),
+        row(context, Icons.badge, 'Name', g('name')),
+        row(context, Icons.sports_esports, 'In-game name (IGN)', g('ign')),
+        row(context, Icons.tag, 'Free Fire UID', g('ffUid')),
+        row(context, Icons.workspace_premium, 'Role', g('role')),
+        row(context, Icons.location_on, 'Location', g('location')),
+        row(context, Icons.cake, 'Birthdate', g('birth')),
+        row(context, Icons.email, 'Gmail', g('gmail')),
       ]),
     );
   }
