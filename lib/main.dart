@@ -435,10 +435,10 @@ class Inbox extends StatelessWidget {
                     final u = d.data();
                     final n = (u['name'] ?? '?').toString();
 
-                    final sub =
-                        ('${u['role'] ?? ''}'.trim() +
-                                (isOnline(u) ? '  • Online' : ''))
-                            .trim();
+                    final sub = [
+                      '${u['role'] ?? ''}'.trim(),
+                      lastSeenText(u),
+                    ].where((x) => x.isNotEmpty).join('  •  ');
 
                     return GestureDetector(
                       onTap: () {
@@ -581,10 +581,31 @@ class PrivateChat extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Flexible(
-              child: Text(
-                name,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    stream: db.collection('users').doc(otherUid).snapshots(),
+                    builder: (context, s) {
+                      final u2 = s.data?.data() ?? <String, dynamic>{};
+                      return Text(
+                        lastSeenText(u2),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isOnline(u2)
+                              ? Colors.greenAccent
+                              : Colors.white54,
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           ],
@@ -723,7 +744,7 @@ class _ChatViewState extends State<ChatView> {
           ? <String>[]
           : await findMentionedUsers(text);
 
-      await msgs.add({
+      final ref = await msgs.add({
         'text': text,
         'type': type,
         'url': url,
@@ -734,6 +755,7 @@ class _ChatViewState extends State<ChatView> {
         'announce': announce,
         'mentions': mentions,
       });
+      pushNotify(ref.path);
     } catch (e) {
       if (!mounted) return;
 
