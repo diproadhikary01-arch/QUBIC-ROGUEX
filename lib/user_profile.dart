@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
 import 'staff.dart';
+import 'squad.dart' show lastSeenText, isOnline;
 
 class UserProfile extends StatelessWidget {
   final String uid;
@@ -162,6 +163,16 @@ class UserProfile extends StatelessWidget {
               ]),
               const SizedBox(height: 6),
               Center(child: StaffBadge(uid: uid, size: 13)),
+              if (lastSeenText(d).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Center(
+                      child: Text(lastSeenText(d),
+                          style: TextStyle(
+                              color: isOnline(d)
+                                  ? Colors.greenAccent
+                                  : Colors.white54))),
+                ),
               if (handle.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
