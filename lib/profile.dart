@@ -282,7 +282,9 @@ class Profile extends StatelessWidget {
             }),
             tile(Icons.logout, 'Logout', 'Sign out from your account',
                 () async {
+              await clearPushToken();
               stopNotifications();
+              if (!context.mounted) return;
               Navigator.of(context).popUntil((r) => r.isFirst);
               await _fa.signOut();
             }, color: Colors.redAccent),
@@ -316,10 +318,9 @@ class _EditProfileState extends State<EditProfile> {
   final name = TextEditingController();
   final handle = TextEditingController();
   final ffUid = TextEditingController();
-  String? rank, role;
+  String? role;
   bool isAppAdmin = false;
   bool loaded = false;
-  final ranks = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Heroic', 'Grandmaster'];
   final roles = ['Rusher', '2nd Rusher', 'Sniper', 'Supporter', 'Bomber', 'IGL'];
 
   @override
@@ -341,7 +342,6 @@ class _EditProfileState extends State<EditProfile> {
         loaded = true;
         handle.text = (m['handle'] ?? '').toString();
         ffUid.text = (m['ffUid'] ?? '').toString();
-        rank = ranks.contains(m['rank']) ? m['rank'] : null;
         final st = (m['staff'] ?? '').toString();
         role = st == 'owner'
             ? 'OWNER'
@@ -360,7 +360,6 @@ class _EditProfileState extends State<EditProfile> {
       'email': u.email ?? '',
       'handle': handle.text.trim(),
       'ffUid': ffUid.text.trim(),
-      'rank': rank ?? '',
       if (role != 'OWNER' && role != 'ADMIN') 'role': role ?? '',
       if (isAppAdmin)
         'staff': role == 'OWNER'
@@ -393,15 +392,6 @@ class _EditProfileState extends State<EditProfile> {
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
                 labelText: 'Free Fire UID', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-            value: rank,
-            decoration: const InputDecoration(
-                labelText: 'Rank', border: OutlineInputBorder()),
-            items: ranks
-                .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                .toList(),
-            onChanged: (v) => setState(() => rank = v)),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
             value: role,
