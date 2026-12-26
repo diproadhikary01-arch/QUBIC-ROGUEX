@@ -1,4 +1,3 @@
-
 name: Build APK
 
 on:
@@ -153,6 +152,19 @@ jobs:
           out += ");\n"
 
           open('lib/firebase_options.dart', 'w').write(out)
+
+          # Native config: needed for push notifications when the app is closed
+          values = {
+              'google_app_id': c['client_info']['mobilesdk_app_id'],
+              'google_api_key': c['api_key'][0]['current_key'],
+              'gcm_defaultSenderId': p['project_number'],
+              'project_id': p['project_id'],
+          }
+          xml = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+          for k, v in values.items():
+              xml += '    <string name="%s" translatable="false">%s</string>\n' % (k, v)
+          xml += '</resources>\n'
+          open('android/app/src/main/res/values/firebase.xml', 'w').write(xml)
           EOF
 
       # Generate Agora config from secrets
