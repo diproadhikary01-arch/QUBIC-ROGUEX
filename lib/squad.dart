@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'notify.dart';
 
 const _blue = Color(0xFF1E90FF);
 Timer? _presence;
@@ -11,6 +12,9 @@ void startPresence() {
   void ping() {
     final u = FirebaseAuth.instance.currentUser;
     if (u == null) return;
+    // App background-e thakle "active" dhora hobe na
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
     FirebaseFirestore.instance.collection('users').doc(u.uid).set(
         {'lastSeen': FieldValue.serverTimestamp()}, SetOptions(merge: true));
   }
@@ -25,7 +29,17 @@ bool isOnline(Map<String, dynamic> u) {
   return DateTime.now().difference(t.toDate()).inSeconds < 120;
 }
 
-Future<void> postAnnouncement(String path, String text) {
+String lastSeenText(Map<String, dynamic> u) {
+  final t = u['lastSeen'];
+  if (t is! Timestamp) return '';
+  final gap = DateTime.now().difference(t.toDate());
+  if (gap.inMinutes < 2) return 'Active now';
+  if (gap.inMinutes < 60) return 'Active ${gap.inMinutes} min ago';
+  if (gap.inHours < 24) return 'Active ${gap.inHours} h ago';
+  return 'Active ${gap.inDays} d ago';
+}
+
+Future<void> postAnnouncement(String path, String text) async {
   final u = FirebaseAuth.instance.currentUser!;
   final col = path.startsWith('groups/')
       ? FirebaseFirestore.instance
@@ -36,7 +50,7 @@ Future<void> postAnnouncement(String path, String text) {
           .collection('chats')
           .doc(path)
           .collection('messages');
-  return col.add({
+  final ref = await col.add({
     'text': text,
     'type': 'text',
     'url': '',
@@ -46,6 +60,7 @@ Future<void> postAnnouncement(String path, String text) {
     'name': u.displayName ?? 'Player',
     'time': FieldValue.serverTimestamp(),
   });
+  pushNotify(ref.path);
 }
 
 Future<void> announceDialog(BuildContext context, String path) async {
