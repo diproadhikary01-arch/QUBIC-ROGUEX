@@ -1,21 +1,74 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
+
+// Cloudflare Worker-er URL ekhane boshao
+const _workerUrl = 'https://PASTE-YOUR-WORKER-URL.workers.dev';
 
 final _plugin = FlutterLocalNotificationsPlugin();
 final List<StreamSubscription> _subs = [];
 final Map<String, bool> _primed = {};
 int _id = 0;
 
+const _channel = AndroidNotificationChannel('msgs', 'Messages',
+    description: 'New message alerts', importance: Importance.high);
+
 Future<void> initNotifications() async {
   await _plugin.initialize(const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher')));
-  await _plugin
-      .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>()
-      ?.requestNotificationsPermission();
+  final android = _plugin.resolvePlatformSpecificImplementation<
+      AndroidFlutterLocalNotificationsPlugin>();
+  // The channel must exist before a push arrives while the app is closed
+  await android?.createNotificationChannel(_channel);
+  await android?.requestNotificationsPermission();
+}
+
+/// Asks the server to notify the receivers of a message that was just saved.
+Future<void> pushNotify(String messagePath) async {
+  try {
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    if (token == null) return;
+    final res = await http
+        .post(Uri.parse(_workerUrl),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'path': messagePath}))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      debugPrint('push failed: ${res.statusCode} ${res.body}');
+    }
+  } catch (e) {
+    debugPrint('push failed: $e');
+  }
+}
+
+Future<void> _saveToken(String uid, String token) {
+  return FirebaseFirestore.instance
+      .collection('users')
+      .doc(uid)
+      .set({'fcmToken': token}, SetOptions(merge: true));
+}
+
+/// Call before sign out so this phone stops receiving this account's messages.
+Future<void> clearPushToken() async {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return;
+  try {
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .update({'fcmToken': FieldValue.delete()}).timeout(
+            const Duration(seconds: 5));
+  } catch (e) {
+    debugPrint('token clear failed: $e');
+  }
 }
 
 Future<void> _show(String title, String body) {
@@ -39,11 +92,18 @@ void _listen(String key, Query<Map<String, dynamic>> q, String label) {
       _primed[key] = true; // প্রথম লোডের পুরনো মেসেজ বাদ
       return;
     }
+    // In the background the server push shows it, so do not show it twice
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
     for (final c in s.docChanges) {
       if (c.type != DocumentChangeType.added) continue;
       final d = c.doc.data();
       if (d == null || d['uid'] == me) continue;
       if (c.doc.metadata.hasPendingWrites) continue;
+      // Unsend can bring an old message back into the query
+      final time = d['time'];
+      if (time is Timestamp &&
+          DateTime.now().difference(time.toDate()).inMinutes > 5) continue;
       final text = (d['text'] ?? '').toString();
       final type = (d['type'] ?? 'text').toString();
       final body = text.isNotEmpty
@@ -65,6 +125,15 @@ Future<void> startNotifications() async {
   final u = FirebaseAuth.instance.currentUser;
   if (u == null) return;
   final db = FirebaseFirestore.instance;
+
+  try {
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token != null) await _saveToken(u.uid, token);
+    _subs.add(FirebaseMessaging.instance.onTokenRefresh
+        .listen((t) => _saveToken(u.uid, t)));
+  } catch (e) {
+    debugPrint('token failed: $e');
+  }
 
   // Squad Room
   _listen(
