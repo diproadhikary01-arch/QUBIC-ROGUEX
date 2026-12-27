@@ -11,15 +11,20 @@ import 'leaderboard.dart' show adminStream;
 
 final _fs = FirebaseFirestore.instance;
 
-Widget groupAvatar(String photo, {double r = 22}) {
-  ImageProvider? image;
-  if (photo.isNotEmpty) {
-    try {
-      image = MemoryImage(base64Decode(photo));
-    } catch (_) {
-      image = null;
-    }
+// Decoded logos are kept, so they do not flash black on every rebuild
+final _logos = <String, ImageProvider>{};
+
+ImageProvider? logoImage(String photo) {
+  if (photo.isEmpty) return null;
+  try {
+    return _logos[photo] ??= MemoryImage(base64Decode(photo));
+  } catch (_) {
+    return null;
   }
+}
+
+Widget groupAvatar(String photo, {double r = 22}) {
+  final image = logoImage(photo);
   return CircleAvatar(
     radius: r,
     backgroundColor: const Color(0xFF0F1E36),
@@ -292,14 +297,7 @@ class PrivateTab extends StatelessWidget {
                   final members = (g['members'] as List?) ?? [];
                   final isMember = members.contains(me);
                   final photo = (g['photo'] ?? '').toString();
-                  ImageProvider? logo;
-                  if (photo.isNotEmpty) {
-                    try {
-                      logo = MemoryImage(base64Decode(photo));
-                    } catch (_) {
-                      logo = null;
-                    }
-                  }
+                  final logo = logoImage(photo);
                   return GestureDetector(
                     onTap: () {
                       if (!isMember) {
