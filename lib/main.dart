@@ -59,6 +59,12 @@ class App extends StatelessWidget {
         colorSchemeSeed: kBlue,
         scaffoldBackgroundColor: kBg,
         useMaterial3: true,
+        // Slide between pages so two pages never show through each other
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          },
+        ),
       ),
       home: StreamBuilder<User?>(
         stream: auth.authStateChanges(),
@@ -1370,7 +1376,7 @@ class _ChatViewState extends State<ChatView> {
                           ),
                           constraints: BoxConstraints(
                             maxWidth:
-                                MediaQuery.of(context).size.width * 0.75,
+                                MediaQuery.sizeOf(context).width * 0.75,
                           ),
                           decoration: BoxDecoration(
                             gradient: mine
