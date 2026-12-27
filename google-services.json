@@ -12,7 +12,20 @@
           "package_name": "com.qubic.roguex"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "523979454525-fgh9hknq87c3u4rjmuvrm58m6gp8egch.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.qubic.roguex",
+            "certificate_hash": "fa7d6f5431fcf8d6bd71b7420586c3ea086e767d"
+          }
+        },
+        {
+          "client_id": "523979454525-h06u1u9302s1m1386gvuhdauvafu9jve.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAOx0RRCOZj1PKy-zs_TNsA9mUbnxT6hqQ"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "523979454525-h06u1u9302s1m1386gvuhdauvafu9jve.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
