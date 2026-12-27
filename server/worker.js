@@ -124,7 +124,7 @@ export default {
                 notification: { title, body },
                 android: {
                   priority: 'HIGH',
-                  notification: { channel_id: 'msgs', sound: 'default' },
+                  notification: { channel_id: 'msgs_tung', sound: 'msg_sound' },
                 },
               },
             }),
