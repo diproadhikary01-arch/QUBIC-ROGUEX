@@ -132,6 +132,15 @@ jobs:
               )
           EOF
 
+      # Custom notification sound
+      - name: Add notification sound
+        run: |
+          R=android/app/src/main/res/raw
+          mkdir -p $R
+          cp assets/msg_sound.wav $R/msg_sound.wav
+          # Stop the release build from removing the sound as "unused"
+          echo '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/msg_sound" />' > $R/keep.xml
+
       # Generate Firebase config
       - name: Generate Firebase config
         run: |
