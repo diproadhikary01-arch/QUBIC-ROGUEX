@@ -1,35 +1,13 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Chat background: dark hex grid, a slow light sweep and pulsing nodes.
-class ChatBackground extends StatefulWidget {
+/// Static chat background: deep navy, two soft blue glows and a faint hex grid.
+class ChatBackground extends StatelessWidget {
   const ChatBackground({super.key});
 
   @override
-  State<ChatBackground> createState() => _ChatBackgroundState();
-}
-
-class _ChatBackgroundState extends State<ChatBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c;
-
-  @override
-  void initState() {
-    super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(seconds: 9))
-      ..repeat();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    // The background always keeps the full screen size, so it does not move or
-    // repaint when the keyboard opens and the chat area gets smaller
+    // Keeps the full screen size, so it does not move when the keyboard opens
     final screen = MediaQuery.sizeOf(context);
 
     return IgnorePointer(
@@ -40,22 +18,8 @@ class _ChatBackgroundState extends State<ChatBackground>
           maxWidth: screen.width,
           minHeight: screen.height,
           maxHeight: screen.height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // painted once, not repainted every frame
-              const RepaintBoundary(
-                child: CustomPaint(painter: _GridPainter()),
-              ),
-              RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: _c,
-                  builder: (context, _) => CustomPaint(
-                    painter: _SweepPainter(_c.value),
-                  ),
-                ),
-              ),
-            ],
+          child: const RepaintBoundary(
+            child: CustomPaint(painter: _BackgroundPainter()),
           ),
         ),
       ),
@@ -63,35 +27,52 @@ class _ChatBackgroundState extends State<ChatBackground>
   }
 }
 
-class _GridPainter extends CustomPainter {
-  const _GridPainter();
+class _BackgroundPainter extends CustomPainter {
+  const _BackgroundPainter();
+
+  void _glow(Canvas canvas, Offset center, double radius, Color color) {
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [color, color.withOpacity(0.0)],
+        ).createShader(rect),
+    );
+  }
 
   @override
   void paint(Canvas canvas, Size s) {
     final rect = Offset.zero & s;
+
     canvas.drawRect(
       rect,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF050A14), Color(0xFF040812)],
+          colors: [Color(0xFF07101F), Color(0xFF050A14), Color(0xFF03060D)],
         ).createShader(rect),
     );
 
-    const r = 26.0;
+    _glow(canvas, Offset(s.width, s.height * 0.12), s.width * 0.9,
+        const Color(0xFF1E90FF).withOpacity(0.14));
+    _glow(canvas, Offset(0, s.height * 0.78), s.width * 0.95,
+        const Color(0xFF0050E6).withOpacity(0.13));
+
+    // Faint hex grid that fades out towards the bottom
+    const r = 30.0;
     final h = math.sqrt(3) * r;
     final path = Path();
     int col = 0;
     for (double x = 0; x < s.width + r * 2; x += r * 1.5, col++) {
       final off = col.isOdd ? h / 2 : 0.0;
       for (double y = -h; y < s.height + h; y += h) {
-        final cx = x;
-        final cy = y + off;
         for (int i = 0; i < 6; i++) {
           final a = math.pi / 3 * i;
-          final px = cx + r * math.cos(a);
-          final py = cy + r * math.sin(a);
+          final px = x + r * math.cos(a);
+          final py = y + off + r * math.sin(a);
           if (i == 0) {
             path.moveTo(px, py);
           } else {
@@ -101,77 +82,23 @@ class _GridPainter extends CustomPainter {
         path.close();
       }
     }
+
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = const Color(0xFF1E90FF).withOpacity(0.07),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _GridPainter old) => false;
-}
-
-class _SweepPainter extends CustomPainter {
-  final double t;
-  _SweepPainter(this.t);
-
-  static const _nodes = <Offset>[
-    Offset(0.15, 0.18),
-    Offset(0.78, 0.12),
-    Offset(0.9, 0.46),
-    Offset(0.22, 0.58),
-    Offset(0.6, 0.78),
-    Offset(0.12, 0.9),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    // diagonal light band moving across the screen
-    final travel = s.width + s.height + 400;
-    final pos = -200 + t * travel;
-    canvas.save();
-    canvas.translate(pos, 0);
-    canvas.rotate(0.45);
-    const bandW = 150.0;
-    final band = Rect.fromLTWH(-bandW / 2, -s.height, bandW, s.height * 3);
-    canvas.drawRect(
-      band,
-      Paint()
         ..shader = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
           colors: [
-            const Color(0xFF1E90FF).withOpacity(0.0),
-            const Color(0xFF1E90FF).withOpacity(0.09),
-            const Color(0xFF1E90FF).withOpacity(0.0),
+            const Color(0xFF4DA8FF).withOpacity(0.09),
+            const Color(0xFF4DA8FF).withOpacity(0.02),
           ],
-        ).createShader(band),
+        ).createShader(rect),
     );
-    canvas.restore();
-
-    // pulsing nodes
-    for (int i = 0; i < _nodes.length; i++) {
-      final n = _nodes[i];
-      final pulse =
-          0.5 + 0.5 * math.sin(2 * math.pi * (t * 2 + i / _nodes.length));
-      final c = Offset(n.dx * s.width, n.dy * s.height);
-      canvas.drawCircle(
-        c,
-        3 + pulse * 2,
-        Paint()..color = const Color(0xFF7CC4FF).withOpacity(0.10 + 0.22 * pulse),
-      );
-      canvas.drawCircle(
-        c,
-        8 + pulse * 10,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = const Color(0xFF1E90FF).withOpacity(0.18 * (1 - pulse)),
-      );
-    }
   }
 
   @override
-  bool shouldRepaint(covariant _SweepPainter old) => old.t != t;
+  bool shouldRepaint(covariant _BackgroundPainter old) => false;
 }
