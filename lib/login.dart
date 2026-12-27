@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -42,7 +41,6 @@ class _LoginScreenState extends State<LoginScreen> {
           'name': name.text.trim(),
           'email': email.text.trim(),
           'ffUid': '',
-          'rank': '',
           'role': '',
         });
       } else {
@@ -53,6 +51,50 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } on FirebaseAuthException catch (e) {
       if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message ?? e.code)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  Future<void> google() async {
+    if (busy) return;
+
+    setState(() => busy = true);
+
+    try {
+      final provider = GoogleAuthProvider()
+        ..setCustomParameters({'prompt': 'select_account'});
+      final c = await FirebaseAuth.instance.signInWithProvider(provider);
+      final user = c.user!;
+
+      final doc =
+          FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final data = (await doc.get()).data() ?? <String, dynamic>{};
+
+      // The "last seen" ping may create the document first, so check the name
+      if ((data['name'] ?? '').toString().isEmpty) {
+        await doc.set({
+          'name': user.displayName ?? 'Player',
+          'email': user.email ?? '',
+          'ffUid': '',
+          'role': '',
+        }, SetOptions(merge: true));
+      }
+    } on FirebaseAuthException catch (e) {
+      // Do nothing when the user simply closes the Google page
+      if (e.code != 'web-context-canceled' && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message ?? e.code)),
         );
@@ -257,6 +299,43 @@ class _LoginScreenState extends State<LoginScreen> {
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: OutlinedButton(
+                          onPressed: busy ? null : google,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            backgroundColor: const Color(0xFF0A1220),
+                            side: BorderSide(color: blue.withOpacity(0.7)),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'G',
+                                style: TextStyle(
+                                  color: blue,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              SizedBox(width: 12),
+                              Text(
+                                'Continue with Google',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
 
