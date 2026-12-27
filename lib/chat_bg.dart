@@ -28,23 +28,36 @@ class _ChatBackgroundState extends State<ChatBackground>
 
   @override
   Widget build(BuildContext context) {
+    // The background always keeps the full screen size, so it does not move or
+    // repaint when the keyboard opens and the chat area gets smaller
+    final screen = MediaQuery.sizeOf(context);
+
     return IgnorePointer(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // painted once, not repainted every frame
-          const RepaintBoundary(
-            child: CustomPaint(painter: _GridPainter()),
-          ),
-          RepaintBoundary(
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (context, _) => CustomPaint(
-                painter: _SweepPainter(_c.value),
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topCenter,
+          minWidth: screen.width,
+          maxWidth: screen.width,
+          minHeight: screen.height,
+          maxHeight: screen.height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // painted once, not repainted every frame
+              const RepaintBoundary(
+                child: CustomPaint(painter: _GridPainter()),
               ),
-            ),
+              RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _c,
+                  builder: (context, _) => CustomPaint(
+                    painter: _SweepPainter(_c.value),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
