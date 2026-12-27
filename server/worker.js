@@ -87,7 +87,7 @@ export default {
       }
 
       let ids = null; // null = everyone (squad room)
-      let label = 'Squad Room';
+      let label = 'General Chat';
       if (kind === 'groups') {
         const group = await get(`groups/${chatId}`);
         ids = list(group, 'members');
