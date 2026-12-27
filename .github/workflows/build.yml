@@ -159,6 +159,7 @@ jobs:
               'google_api_key': c['api_key'][0]['current_key'],
               'gcm_defaultSenderId': p['project_number'],
               'project_id': p['project_id'],
+              'google_storage_bucket': p.get('storage_bucket', ''),
           }
           xml = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
           for k, v in values.items():
