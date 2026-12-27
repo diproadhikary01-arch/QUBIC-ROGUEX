@@ -12,7 +12,7 @@ void startPresence() {
   void ping() {
     final u = FirebaseAuth.instance.currentUser;
     if (u == null) return;
-    // App background-e thakle "active" dhora hobe na
+    // Do not count as "active" while the app is in the background
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != null && state != AppLifecycleState.resumed) return;
     FirebaseFirestore.instance.collection('users').doc(u.uid).set(
