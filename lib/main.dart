@@ -60,7 +60,7 @@ class App extends StatelessWidget {
         scaffoldBackgroundColor: kBg,
         useMaterial3: true,
         // Slide between pages so two pages never show through each other
-        pageTransitionsTheme: const PageTransitionsTheme(
+        pageTransitionsTheme: PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           },
