@@ -77,7 +77,7 @@ class GeneralChat extends StatelessWidget {
         final link = (s.data?.data()?['link'] ?? '').toString();
         return Column(children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
+            padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                   colors: [Color(0xFF06182E), kBg],
@@ -88,10 +88,10 @@ class GeneralChat extends StatelessWidget {
             ),
             child: Row(children: [
               Container(
-                width: 46,
-                height: 46,
-                margin: const EdgeInsets.only(right: 12),
-                padding: const EdgeInsets.all(4),
+                width: 34,
+                height: 34,
+                margin: const EdgeInsets.only(right: 10),
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.black,
@@ -105,10 +105,10 @@ class GeneralChat extends StatelessWidget {
                     children: [
                       Text('GENERAL CHAT',
                           style: TextStyle(
-                              fontSize: 22, fontWeight: FontWeight.w800)),
+                              fontSize: 16, fontWeight: FontWeight.w800)),
                       Text('Everyone in one place',
                           style: TextStyle(
-                              color: Colors.white54, fontSize: 13)),
+                              color: Colors.white54, fontSize: 11)),
                     ]),
               ),
               IconButton(
