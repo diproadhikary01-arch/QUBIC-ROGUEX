@@ -53,7 +53,12 @@ class _LoginScreenState extends State<LoginScreen> {
     } on FirebaseAuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message ?? e.code)),
+          SnackBar(
+            content: Text(e.code == 'invalid-credential'
+                ? 'Wrong password. If you used Google before, '
+                    'tap Continue with Google.'
+                : e.message ?? e.code),
+          ),
         );
       }
     } catch (e) {
@@ -66,6 +71,25 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         setState(() => busy = false);
       }
+    }
+  }
+
+  Future<void> forgotPassword() async {
+    final address = email.text.trim();
+    String message;
+    if (address.isEmpty) {
+      message = 'Enter your email address first';
+    } else {
+      try {
+        await FirebaseAuth.instance.sendPasswordResetEmail(email: address);
+        message = 'Reset link sent to $address. Check Spam too.';
+      } on FirebaseAuthException catch (e) {
+        message = e.message ?? e.code;
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -265,6 +289,16 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
 
               const SizedBox(height: 8),
+
+              if (!reg)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: forgotPassword,
+                    child: const Text('Forgot password?',
+                        style: TextStyle(color: blue)),
+                  ),
+                ),
 
               GestureDetector(
                 onTap: busy ? null : go,
