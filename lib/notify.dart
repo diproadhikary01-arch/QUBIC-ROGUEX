@@ -7,7 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 
-// Cloudflare Worker-er URL ekhane boshao
+// URL of the Cloudflare Worker
 const _workerUrl = 'https://roguex-push.diproadhikary01.workers.dev';
 
 final _plugin = FlutterLocalNotificationsPlugin();
@@ -15,8 +15,12 @@ final List<StreamSubscription> _subs = [];
 final Map<String, bool> _primed = {};
 int _id = 0;
 
-const _channel = AndroidNotificationChannel('msgs', 'Messages',
-    description: 'New message alerts', importance: Importance.high);
+// A channel's sound cannot change after creation, so a new sound needs a new id
+const _sound = RawResourceAndroidNotificationSound('msg_sound');
+const _channel = AndroidNotificationChannel('msgs_tung', 'Messages',
+    description: 'New message alerts',
+    importance: Importance.high,
+    sound: _sound);
 
 Future<void> initNotifications() async {
   await _plugin.initialize(const InitializationSettings(
@@ -77,8 +81,9 @@ Future<void> _show(String title, String body) {
     title,
     body,
     const NotificationDetails(
-      android: AndroidNotificationDetails('msgs', 'Messages',
+      android: AndroidNotificationDetails('msgs_tung', 'Messages',
           channelDescription: 'New message alerts',
+          sound: _sound,
           importance: Importance.high,
           priority: Priority.high),
     ),
@@ -89,7 +94,7 @@ void _listen(String key, Query<Map<String, dynamic>> q, String label) {
   final me = FirebaseAuth.instance.currentUser!.uid;
   _subs.add(q.snapshots().listen((s) {
     if (_primed[key] != true) {
-      _primed[key] = true; // প্রথম লোডের পুরনো মেসেজ বাদ
+      _primed[key] = true; // skip old messages from the first load
       return;
     }
     // In the background the server push shows it, so do not show it twice
@@ -144,9 +149,9 @@ Future<void> startNotifications() async {
           .collection('messages')
           .orderBy('time', descending: true)
           .limit(1),
-      'Squad Room');
+      'General Chat');
 
-  // নিজের গ্রুপগুলো
+  // Groups I belong to
   _subs.add(db
       .collection('groups')
       .where('members', arrayContains: u.uid)
@@ -168,7 +173,7 @@ Future<void> startNotifications() async {
     }
   }));
 
-  // ব্যক্তিগত চ্যাট: অন্য ইউজারদের সাথে
+  // Private chats with other users
   final users = await db.collection('users').get();
   for (final o in users.docs) {
     if (o.id == u.uid) continue;
