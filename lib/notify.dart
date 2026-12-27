@@ -8,7 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 
 // Cloudflare Worker-er URL ekhane boshao
-const _workerUrl = 'https://PASTE-YOUR-WORKER-URL.workers.dev';
+const _workerUrl = 'https://roguex-push.diproadhikary01.workers.dev';
 
 final _plugin = FlutterLocalNotificationsPlugin();
 final List<StreamSubscription> _subs = [];
