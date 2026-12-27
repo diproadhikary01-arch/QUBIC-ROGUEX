@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
 import 'staff.dart';
+import 'badges.dart';
 import 'squad.dart' show lastSeenText, isOnline;
 
 class UserProfile extends StatelessWidget {
@@ -125,31 +126,34 @@ class UserProfile extends StatelessWidget {
               ),
             ),
             child: ListView(padding: const EdgeInsets.all(16), children: [
-              Center(
-                child: Container(
-                  width: 150,
-                  height: 150,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.black,
-                    border: Border.all(color: kBlue, width: 4),
-                    boxShadow: [
-                      BoxShadow(color: kBlue.withOpacity(0.6), blurRadius: 24)
-                    ],
+              Stack(children: [
+                  Center(
+                    child: Container(
+                      width: 150,
+                      height: 150,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black,
+                        border: Border.all(color: kBlue, width: 4),
+                        boxShadow: [
+                          BoxShadow(color: kBlue.withOpacity(0.6), blurRadius: 24)
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: img == null
+                            ? Image.asset('assets/icon.png', fit: BoxFit.cover)
+                            : Image(
+                                image: img,
+                                fit: BoxFit.cover,
+                                width: 130,
+                                height: 130,
+                                gaplessPlayback: true),
+                      ),
+                    ),
                   ),
-                  child: ClipOval(
-                    child: img == null
-                        ? Image.asset('assets/icon.png', fit: BoxFit.cover)
-                        : Image(
-                            image: img,
-                            fit: BoxFit.cover,
-                            width: 130,
-                            height: 130,
-                            gaplessPlayback: true),
-                  ),
-                ),
-              ),
+                Positioned(left: 0, top: 0, child: ProfileBadges(uid)),
+              ]),
               const SizedBox(height: 14),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Flexible(
@@ -189,6 +193,7 @@ class UserProfile extends StatelessWidget {
                       ? _staffPicker(context, staff)
                       : const SizedBox.shrink(),
                 ),
+              if (uid != me) BadgePicker(uid),
               _row(Icons.badge, 'UID', code),
               ValueListenableBuilder<Map<String, String>>(
                 valueListenable: staffMap,
