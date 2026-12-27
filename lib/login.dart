@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 const blue = Color(0xFF1E90FF);
 
@@ -74,9 +75,19 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => busy = true);
 
     try {
-      final provider = GoogleAuthProvider()
-        ..setCustomParameters({'prompt': 'select_account'});
-      final c = await FirebaseAuth.instance.signInWithProvider(provider);
+      final googleSignIn = GoogleSignIn();
+      // Sign out first so the account list is shown every time
+      await googleSignIn.signOut();
+      final account = await googleSignIn.signIn();
+      if (account == null) return; // The user closed the account list
+
+      final auth = await account.authentication;
+      final c = await FirebaseAuth.instance.signInWithCredential(
+        GoogleAuthProvider.credential(
+          accessToken: auth.accessToken,
+          idToken: auth.idToken,
+        ),
+      );
       final user = c.user!;
 
       final doc =
@@ -93,8 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }, SetOptions(merge: true));
       }
     } on FirebaseAuthException catch (e) {
-      // Do nothing when the user simply closes the Google page
-      if (e.code != 'web-context-canceled' && mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message ?? e.code)),
         );
