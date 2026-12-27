@@ -1369,93 +1369,95 @@ class _ChatViewState extends State<ChatView> {
                         alignment: mine
                             ? Alignment.centerRight
                             : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 3),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          constraints: BoxConstraints(
-                            maxWidth:
-                                MediaQuery.sizeOf(context).width * 0.75,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: mine
-                                ? const LinearGradient(
-                                    colors: [
-                                      Color(0xFF0A84FF),
-                                      Color(0xFF0050E6),
-                                    ],
-                                  )
-                                : null,
-                            color: mine
-                                ? null
-                                : const Color(0xFF131C2E).withOpacity(0.93),
-                            border: isMentioned
-                                ? Border.all(color: kGold, width: 1.5)
-                                : null,
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(18),
-                              topRight: const Radius.circular(18),
-                              bottomLeft: Radius.circular(mine ? 18 : 4),
-                              bottomRight: Radius.circular(mine ? 4 : 18),
+                        // Long press anywhere on the bubble opens the menu
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onLongPress: () {
+                            messageMenu(docs[i].id, m, mine);
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (!mine)
-                                GestureDetector(
-                                  onTap: () {
-                                    final uid = (m['uid'] ?? '').toString();
-                                    if (uid.isEmpty) return;
-
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => UserProfile(uid),
-                                      ),
-                                    );
-                                  },
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        (m['name'] ?? '').toString(),
-                                        style: TextStyle(
-                                          fontSize: widget.compact ? 10 : 11,
-                                          color: kBlue,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      StaffBadge(
-                                        uid: (m['uid'] ?? '').toString(),
-                                        size: 9,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              GestureDetector(
-                                onLongPress: () {
-                                  messageMenu(docs[i].id, m, mine);
-                                },
-                                child: content(m),
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  MediaQuery.sizeOf(context).width * 0.75,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: mine
+                                  ? const LinearGradient(
+                                      colors: [
+                                        Color(0xFF0A84FF),
+                                        Color(0xFF0050E6),
+                                      ],
+                                    )
+                                  : null,
+                              color: mine
+                                  ? null
+                                  : const Color(0xFF131C2E).withOpacity(0.93),
+                              border: isMentioned
+                                  ? Border.all(color: kGold, width: 1.5)
+                                  : null,
+                              borderRadius: BorderRadius.only(
+                                topLeft: const Radius.circular(18),
+                                topRight: const Radius.circular(18),
+                                bottomLeft: Radius.circular(mine ? 18 : 4),
+                                bottomRight: Radius.circular(mine ? 4 : 18),
                               ),
-                              if (m['edited'] == true)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    'edited',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.white54,
-                                      fontStyle: FontStyle.italic,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (!mine)
+                                  GestureDetector(
+                                    onTap: () {
+                                      final uid = (m['uid'] ?? '').toString();
+                                      if (uid.isEmpty) return;
+
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => UserProfile(uid),
+                                        ),
+                                      );
+                                    },
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          (m['name'] ?? '').toString(),
+                                          style: TextStyle(
+                                            fontSize: widget.compact ? 10 : 11,
+                                            color: kBlue,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        StaffBadge(
+                                          uid: (m['uid'] ?? '').toString(),
+                                          size: 9,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                              reactionsRow(m),
-                            ],
+                                content(m),
+                                if (m['edited'] == true)
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      'edited',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: Colors.white54,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                                reactionsRow(m),
+                              ],
+                            ),
                           ),
                         ),
                       );
