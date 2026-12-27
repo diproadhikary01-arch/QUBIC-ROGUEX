@@ -184,205 +184,196 @@ class _LoginScreenState extends State<LoginScreen> {
       resizeToAvoidBottomInset: true,
 
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 24,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 48,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          // Uses the full screen height, which does not change when the
+          // keyboard opens, so the content stays in place instead of jumping
+          padding: EdgeInsets.fromLTRB(
+            24,
+            MediaQuery.sizeOf(context).height * 0.07,
+            24,
+            24,
+          ),
+          child: Column(
+            children: [
+              Image.asset(
+                'assets/icon.png',
+                height: 150,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(
+                  Icons.shield,
+                  size: 120,
+                  color: blue,
                 ),
-                child: IntrinsicHeight(
-                  child: Column(
+              ),
+
+              const SizedBox(height: 12),
+
+              RichText(
+                text: const TextSpan(
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: 'QUBIC ',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    TextSpan(
+                      text: 'ROGUEX',
+                      style: TextStyle(color: blue),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                reg ? 'CREATE ACCOUNT' : 'WELCOME BACK',
+                style: const TextStyle(
+                  color: Colors.white,
+                  letterSpacing: 6,
+                  fontStyle: FontStyle.italic,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+
+              const SizedBox(height: 32),
+
+              if (reg)
+                field(
+                  name,
+                  'Game Name',
+                  Icons.person_outline,
+                ),
+
+              field(
+                email,
+                'Email Address',
+                Icons.mail_outline,
+                type: TextInputType.emailAddress,
+              ),
+
+              field(
+                pass,
+                'Password (min 6)',
+                Icons.lock_outline,
+                isPass: true,
+              ),
+
+              const SizedBox(height: 8),
+
+              GestureDetector(
+                onTap: busy ? null : go,
+                child: Container(
+                  width: double.infinity,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(40),
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFF00A2FF),
+                        Color(0xFF0050E6),
+                      ],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: blue.withOpacity(0.6),
+                        blurRadius: 18,
+                      ),
+                    ],
+                  ),
+                  child: busy
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Text(
+                          reg ? 'SIGN UP' : 'LOGIN',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: OutlinedButton(
+                  onPressed: busy ? null : google,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: const Color(0xFF0A1220),
+                    side: BorderSide(color: blue.withOpacity(0.7)),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Image.asset(
-                        'assets/icon.png',
-                        height: 180,
-                        errorBuilder: (_, __, ___) =>
-                            const Icon(
-                          Icons.shield,
-                          size: 120,
-                          color: blue,
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      RichText(
-                        text: const TextSpan(
-                          style: TextStyle(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w900,
-                            fontStyle: FontStyle.italic,
-                          ),
-                          children: [
-                            TextSpan(
-                              text: 'QUBIC ',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                            TextSpan(
-                              text: 'ROGUEX',
-                              style: TextStyle(color: blue),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
                       Text(
-                        reg ? 'CREATE ACCOUNT' : 'WELCOME BACK',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          letterSpacing: 6,
-                          fontStyle: FontStyle.italic,
-                          fontWeight: FontWeight.w600,
+                        'G',
+                        style: TextStyle(
+                          color: blue,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-
-                      const SizedBox(height: 32),
-
-                      if (reg)
-                        field(
-                          name,
-                          'Game Name',
-                          Icons.person_outline,
+                      SizedBox(width: 12),
+                      Text(
+                        'Continue with Google',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                         ),
-
-                      field(
-                        email,
-                        'Email Address',
-                        Icons.mail_outline,
-                        type: TextInputType.emailAddress,
-                      ),
-
-                      field(
-                        pass,
-                        'Password (min 6)',
-                        Icons.lock_outline,
-                        isPass: true,
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      GestureDetector(
-                        onTap: busy ? null : go,
-                        child: Container(
-                          width: double.infinity,
-                          height: 56,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(40),
-                            gradient: const LinearGradient(
-                              colors: [
-                                Color(0xFF00A2FF),
-                                Color(0xFF0050E6),
-                              ],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: blue.withOpacity(0.6),
-                                blurRadius: 18,
-                              ),
-                            ],
-                          ),
-                          child: busy
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(
-                                  reg ? 'SIGN UP' : 'LOGIN',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: OutlinedButton(
-                          onPressed: busy ? null : google,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            backgroundColor: const Color(0xFF0A1220),
-                            side: BorderSide(color: blue.withOpacity(0.7)),
-                            shape: const StadiumBorder(),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'G',
-                                style: TextStyle(
-                                  color: blue,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                              SizedBox(width: 12),
-                              Text(
-                                'Continue with Google',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            reg
-                                ? 'Already have an account? '
-                                : "Don't have an account? ",
-                            style: const TextStyle(
-                              color: Colors.white70,
-                            ),
-                          ),
-
-                          GestureDetector(
-                            onTap: () {
-                              setState(() => reg = !reg);
-                            },
-                            child: Text(
-                              reg ? 'Login' : 'Sign Up',
-                              style: const TextStyle(
-                                color: blue,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),
                 ),
               ),
-            );
-          },
+
+              const SizedBox(height: 24),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    reg
+                        ? 'Already have an account? '
+                        : "Don't have an account? ",
+                    style: const TextStyle(
+                      color: Colors.white70,
+                    ),
+                  ),
+
+                  GestureDetector(
+                    onTap: () {
+                      setState(() => reg = !reg);
+                    },
+                    child: Text(
+                      reg ? 'Login' : 'Sign Up',
+                      style: const TextStyle(
+                        color: blue,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
