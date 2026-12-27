@@ -200,6 +200,17 @@ jobs:
 
           exit 1
 
+      # Fingerprints for Firebase (needed for Google login)
+      - name: Show signing fingerprints
+        run: |
+          S=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          {
+            echo '### Signing fingerprints'
+            echo '```'
+            $S verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E 'SHA-(1|256) digest'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Upload APK artifact
       - uses: actions/upload-artifact@v4
         with:
