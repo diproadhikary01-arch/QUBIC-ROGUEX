@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'update.dart';
 import 'notify.dart';
+import 'badges.dart';
 import 'leaderboard.dart' show adminStream;
 
 const _blue = Color(0xFF1E90FF);
@@ -122,45 +123,48 @@ class Profile extends StatelessWidget {
           ),
           child: ListView(padding: const EdgeInsets.all(16), children: [
             const SizedBox(height: 8),
-            Center(
-              child: Stack(children: [
-                Container(
-                  width: 150,
-                  height: 150,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.black,
-                    border: Border.all(color: _blue, width: 4),
-                    boxShadow: [
-                      BoxShadow(
-                          color: _blue.withOpacity(0.6), blurRadius: 24)
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: photo.isEmpty
-                        ? Image.asset('assets/icon.png', fit: BoxFit.cover)
-                        : Image.memory(base64Decode(photo),
-                            fit: BoxFit.cover,
-                            width: 130,
-                            height: 130,
-                            gaplessPlayback: true),
-                  ),
-                ),
-                Positioned(
-                  right: 4,
-                  bottom: 4,
-                  child: GestureDetector(
-                    onTap: () => pickPhoto(context),
-                    child: const CircleAvatar(
-                      radius: 20,
-                      backgroundColor: _blue,
-                      child: Icon(Icons.camera_alt, color: Colors.white),
+            Stack(children: [
+                Center(
+                  child: Stack(children: [
+                    Container(
+                      width: 150,
+                      height: 150,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black,
+                        border: Border.all(color: _blue, width: 4),
+                        boxShadow: [
+                          BoxShadow(
+                              color: _blue.withOpacity(0.6), blurRadius: 24)
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: photo.isEmpty
+                            ? Image.asset('assets/icon.png', fit: BoxFit.cover)
+                            : Image.memory(base64Decode(photo),
+                                fit: BoxFit.cover,
+                                width: 130,
+                                height: 130,
+                                gaplessPlayback: true),
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      right: 4,
+                      bottom: 4,
+                      child: GestureDetector(
+                        onTap: () => pickPhoto(context),
+                        child: const CircleAvatar(
+                          radius: 20,
+                          backgroundColor: _blue,
+                          child: Icon(Icons.camera_alt, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ]),
                 ),
-              ]),
-            ),
+              Positioned(left: 0, top: 0, child: ProfileBadges(u.uid)),
+            ]),
             const SizedBox(height: 14),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(
@@ -254,6 +258,7 @@ class Profile extends StatelessWidget {
               ]),
               pad: const EdgeInsets.symmetric(vertical: 18),
             ),
+            BadgePicker(u.uid),
             tile(Icons.person, 'Edit Profile', 'Update your information', () {
               Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const EditProfile()));
