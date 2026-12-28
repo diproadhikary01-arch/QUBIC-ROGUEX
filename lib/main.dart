@@ -67,6 +67,12 @@ class App extends StatelessWidget {
         colorSchemeSeed: kBlue,
         scaffoldBackgroundColor: kBg,
         useMaterial3: true,
+        // Top bars use the same colour as the status bar
+        appBarTheme: const AppBarThemeData(
+          backgroundColor: kBg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+        ),
         // Slide between pages so two pages never show through each other
         pageTransitionsTheme: PageTransitionsTheme(
           builders: {
@@ -227,11 +233,7 @@ class Header extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF06182E), kBg],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
+        color: kBg,
         border: Border(
           bottom: BorderSide(
             color: kBlue.withOpacity(0.25),
@@ -271,24 +273,12 @@ class Header extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  sub,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           if (trailing != null) trailing!,
@@ -367,7 +357,7 @@ class Inbox extends StatelessWidget {
                 builder: (_) => Scaffold(
                   backgroundColor: kBg,
                   appBar: AppBar(
-                    backgroundColor: const Color(0xFF06182E),
+                    backgroundColor: const Color(0xFF031428),
                     title: const Text('Profile'),
                   ),
                   body: const SafeArea(child: Profile()),
@@ -598,7 +588,7 @@ class PrivateChat extends StatelessWidget {
       resizeToAvoidBottomInset: true,
       backgroundColor: kBg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF06182E),
+        backgroundColor: kBg,
         titleSpacing: 0,
         title: Row(
           children: [
