@@ -91,7 +91,7 @@ class UserProfile extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = FirebaseAuth.instance.currentUser!.uid;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF031428),
       appBar: AppBar(
           backgroundColor: Colors.transparent, title: const Text('Profile')),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
