@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
@@ -22,6 +23,7 @@ import 'notify.dart';
 import 'planner.dart';
 import 'chat_bg.dart';
 import 'badges.dart';
+import 'chat_extras.dart';
 import 'staff.dart';
 
 final auth = FirebaseAuth.instance;
@@ -132,7 +134,11 @@ class _HomeState extends State<Home> {
         bottom: false,
         child: IndexedStack(
           index: i,
-          children: pages,
+          // Hidden tabs are switched off, so they do not mark messages seen
+          children: [
+            for (var k = 0; k < pages.length; k++)
+              TickerMode(enabled: k == i, child: pages[k]),
+          ],
         ),
       ),
       bottomNavigationBar: Container(
@@ -681,6 +687,30 @@ class _ChatViewState extends State<ChatView> {
   bool uploading = false;
   bool sending = false;
 
+  // The message being replied to
+  Map<String, String>? replyTo;
+
+  late final ChatSignals signals;
+  StreamSubscription<bool>? adminSub;
+  bool canPin = false;
+
+  bool get isDirect =>
+      widget.chatId != 'squad_room' && !widget.chatId.startsWith('groups/');
+
+  @override
+  void initState() {
+    super.initState();
+    signals = ChatSignals(msgs.parent!);
+    // In General Chat only admins can pin
+    if (widget.chatId == 'squad_room') {
+      adminSub = adminStream().listen((v) {
+        if (mounted) setState(() => canPin = v);
+      });
+    } else {
+      canPin = true;
+    }
+  }
+
   double get _fs => widget.compact ? 13.0 : 15.0;
 
   CollectionReference<Map<String, dynamic>> get msgs {
@@ -762,7 +792,10 @@ class _ChatViewState extends State<ChatView> {
           ? <String>[]
           : await findMentionedUsers(text);
 
+      final reply = replyTo;
+
       final ref = await msgs.add({
+        if (reply != null) 'replyTo': reply,
         'text': text,
         'type': type,
         'url': url,
@@ -774,6 +807,9 @@ class _ChatViewState extends State<ChatView> {
         'mentions': mentions,
       });
       pushNotify(ref.path);
+      if (mounted && identical(replyTo, reply)) {
+        setState(() => replyTo = null);
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -793,7 +829,10 @@ class _ChatViewState extends State<ChatView> {
     try {
       await sendMsg(text: t);
 
-      if (mounted) ctrl.clear();
+      if (mounted) {
+        ctrl.clear();
+        signals.stopTyping();
+      }
     } finally {
       if (mounted) setState(() => sending = false);
     }
@@ -1119,6 +1158,17 @@ class _ChatViewState extends State<ChatView> {
     }
   }
 
+  // Used by the menu and by swiping a message
+  void startReply(String id, Map<String, dynamic> m) {
+    setState(() {
+      replyTo = {
+        'id': id,
+        'name': (m['name'] ?? '').toString(),
+        'text': previewText(m),
+      };
+    });
+  }
+
   // ================= MESSAGE MENU =================
 
   void messageMenu(String id, Map<String, dynamic> m, bool mine) {
@@ -1152,6 +1202,31 @@ class _ChatViewState extends State<ChatView> {
                   }).toList(),
                 ),
               ),
+              ListTile(
+                leading: const Icon(Icons.reply, color: kBlue),
+                title: const Text('Reply'),
+                onTap: () {
+                  Navigator.pop(context);
+                  startReply(id, m);
+                },
+              ),
+              if (canPin)
+                ListTile(
+                  leading: const Icon(Icons.push_pin, color: kBlue),
+                  title: const Text('Pin message'),
+                  onTap: () async {
+                    Navigator.pop(context);
+                    try {
+                      await signals.pin(id);
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Pin failed: $e')),
+                        );
+                      }
+                    }
+                  },
+                ),
               if (mine && isText)
                 ListTile(
                   leading: const Icon(Icons.edit, color: kBlue),
@@ -1335,6 +1410,7 @@ class _ChatViewState extends State<ChatView> {
         const Positioned.fill(child: ChatBackground()),
         Column(
           children: [
+            PinBanner(signals, msgs, canPin),
             Expanded(
               child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: msgs
@@ -1365,6 +1441,22 @@ class _ChatViewState extends State<ChatView> {
                     );
                   }
 
+                  // Mark as seen only while this chat is really on screen
+                  if (TickerMode.of(context) &&
+                      (ModalRoute.of(context)?.isCurrent ?? true)) {
+                    for (final d in docs) {
+                      final data = d.data();
+                      final time = data['time'];
+                      if (data['uid'] != me && time is Timestamp) {
+                        signals.markSeen(time);
+                        break;
+                      }
+                    }
+                  }
+
+                  final lastMine =
+                      docs.indexWhere((d) => d.data()['uid'] == me);
+
                   return ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.all(10),
@@ -1376,101 +1468,159 @@ class _ChatViewState extends State<ChatView> {
                       final mentions = (m['mentions'] as List?) ?? [];
                       final isMentioned = mentions.contains(me);
 
-                      return Align(
-                        alignment: mine
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        // Long press anywhere on the bubble opens the menu
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onLongPress: () {
-                            messageMenu(docs[i].id, m, mine);
-                          },
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(vertical: 3),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            constraints: BoxConstraints(
-                              maxWidth:
-                                  MediaQuery.sizeOf(context).width * 0.75,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: mine
-                                  ? const LinearGradient(
-                                      colors: [
-                                        Color(0xFF0A84FF),
-                                        Color(0xFF0050E6),
-                                      ],
-                                    )
-                                  : null,
-                              color: mine
-                                  ? null
-                                  : const Color(0xFF131C2E).withOpacity(0.93),
-                              border: isMentioned
-                                  ? Border.all(color: kGold, width: 1.5)
-                                  : null,
-                              borderRadius: BorderRadius.only(
-                                topLeft: const Radius.circular(18),
-                                topRight: const Radius.circular(18),
-                                bottomLeft: Radius.circular(mine ? 18 : 4),
-                                bottomRight: Radius.circular(mine ? 4 : 18),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (!mine)
-                                  GestureDetector(
-                                    onTap: () {
-                                      final uid = (m['uid'] ?? '').toString();
-                                      if (uid.isEmpty) return;
+                      // Quoted message of a reply
+                      final quote = m['replyTo'] is Map
+                          ? Map<String, dynamic>.from(m['replyTo'] as Map)
+                          : null;
+                      var quoteText = '';
+                      if (quote != null) {
+                        final found =
+                            docs.where((d) => d.id == quote['id']).toList();
+                        quoteText = found.isNotEmpty
+                            ? previewText(found.first.data())
+                            : docs.length < 100
+                                ? 'Message removed'
+                                : (quote['text'] ?? '').toString();
+                      }
 
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => UserProfile(uid),
-                                        ),
-                                      );
-                                    },
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          (m['name'] ?? '').toString(),
-                                          style: TextStyle(
-                                            fontSize: widget.compact ? 10 : 11,
-                                            color: kBlue,
-                                            fontWeight: FontWeight.bold,
+                      final bubble = SwipeToReply(
+                        key: ValueKey(docs[i].id),
+                        mine: mine,
+                        onReply: () => startReply(docs[i].id, m),
+                        child: Align(
+                          alignment: mine
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          // Long press anywhere on the bubble opens the menu
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onLongPress: () {
+                              messageMenu(docs[i].id, m, mine);
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    MediaQuery.sizeOf(context).width * 0.75,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: mine
+                                    ? const LinearGradient(
+                                        colors: [
+                                          Color(0xFF0A84FF),
+                                          Color(0xFF0050E6),
+                                        ],
+                                      )
+                                    : null,
+                                color: mine
+                                    ? null
+                                    : const Color(0xFF131C2E).withOpacity(0.93),
+                                border: isMentioned
+                                    ? Border.all(color: kGold, width: 1.5)
+                                    : null,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(18),
+                                  topRight: const Radius.circular(18),
+                                  bottomLeft: Radius.circular(mine ? 18 : 4),
+                                  bottomRight: Radius.circular(mine ? 4 : 18),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (!mine)
+                                    GestureDetector(
+                                      onTap: () {
+                                        final uid = (m['uid'] ?? '').toString();
+                                        if (uid.isEmpty) return;
+  
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => UserProfile(uid),
                                           ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        StaffBadge(
-                                          uid: (m['uid'] ?? '').toString(),
-                                          size: 9,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                content(m),
-                                if (m['edited'] == true)
-                                  const Padding(
-                                    padding: EdgeInsets.only(top: 4),
-                                    child: Text(
-                                      'edited',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: Colors.white54,
-                                        fontStyle: FontStyle.italic,
+                                        );
+                                      },
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            (m['name'] ?? '').toString(),
+                                            style: TextStyle(
+                                              fontSize: widget.compact ? 10 : 11,
+                                              color: kBlue,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          StaffBadge(
+                                            uid: (m['uid'] ?? '').toString(),
+                                            size: 9,
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                reactionsRow(m),
-                              ],
+                                  if (quote != null)
+                                    QuoteBox(
+                                      (quote['name'] ?? '').toString(),
+                                      quoteText,
+                                    ),
+                                  content(m),
+                                  if (m['edited'] == true)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        'edited',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.white54,
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                      ),
+                                    ),
+                                  reactionsRow(m),
+                                ],
+                              ),
                             ),
                           ),
                         ),
+                      );
+
+                      final sent = m['time'];
+                      if (i != lastMine || sent is! Timestamp) return bubble;
+
+                      // "Seen" under my newest message
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          bubble,
+                          AnimatedBuilder(
+                            animation: signals,
+                            builder: (context, _) {
+                              final names = signals.seenBy(sent);
+                              if (names.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: Text(
+                                  isDirect
+                                      ? 'Seen'
+                                      : 'Seen by ${names.join(', ')}',
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white54,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       );
                     },
                   );
@@ -1497,6 +1647,55 @@ class _ChatViewState extends State<ChatView> {
                 ),
               ),
 
+            AnimatedBuilder(
+              animation: signals,
+              builder: (context, _) {
+                if (signals.typingText.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      signals.typingText,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: Colors.white60,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+
+            if (replyTo != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.reply, color: kBlue, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${replyTo!['name']}: ${replyTo!['text']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => setState(() => replyTo = null),
+                    ),
+                  ],
+                ),
+              ),
+
             // ================= KEYBOARD SAFE MESSAGE INPUT =================
 
             SafeArea(
@@ -1517,6 +1716,7 @@ class _ChatViewState extends State<ChatView> {
                         child: TextField(
                           controller: ctrl,
                           onSubmitted: (_) => send(),
+                          onChanged: signals.typing,
                           decoration: InputDecoration(
                             hintText: 'Message...',
                             border: InputBorder.none,
@@ -1582,6 +1782,8 @@ class _ChatViewState extends State<ChatView> {
 
   @override
   void dispose() {
+    adminSub?.cancel();
+    signals.dispose();
     ctrl.dispose();
     super.dispose();
   }
