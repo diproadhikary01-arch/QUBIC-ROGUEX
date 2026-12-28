@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'notify.dart';
 
 const _blue = Color(0xFF1E90FF);
 const _gold = Color(0xFFFFC107);
@@ -37,10 +38,14 @@ class Leaderboard extends StatefulWidget {
 class _LeaderboardState extends State<Leaderboard> {
   String selected = 'all';
 
+  late final Stream<bool> _admin = adminStream();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _matches =
+      _lb.orderBy('time').snapshots();
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<bool>(
-      stream: adminStream(),
+      stream: _admin,
       builder: (c, a) {
         final isAdmin = a.data == true;
         return Scaffold(
@@ -54,7 +59,7 @@ class _LeaderboardState extends State<Leaderboard> {
                 )
               : null,
           body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: _lb.orderBy('time').snapshots(),
+            stream: _matches,
             builder: (c, s) {
               if (s.hasError) {
                 return const Center(child: Text('Could not load leaderboard'));
@@ -223,12 +228,16 @@ class _LeaderboardState extends State<Leaderboard> {
           child: Text('Overall Standings',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         ),
-        DropdownButton<String>(
-          value: value,
-          underline: const SizedBox.shrink(),
-          dropdownColor: _bg,
-          items: items,
-          onChanged: (v) => setState(() => selected = v ?? 'all'),
+        SizedBox(
+          width: 130,
+          child: DropdownButton<String>(
+            isExpanded: true,
+            value: value,
+            underline: const SizedBox.shrink(),
+            dropdownColor: _bg,
+            items: items,
+            onChanged: (v) => setState(() => selected = v ?? 'all'),
+          ),
         ),
       ]),
     );
@@ -328,9 +337,16 @@ class _LeaderboardState extends State<Leaderboard> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () async {
-              await m.reference.delete();
+              try {
+                await m.reference.delete();
+                if (mounted) setState(() => selected = 'all');
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(content: Text('Delete failed: $e')));
+                }
+              }
               if (d.mounted) Navigator.pop(d);
-              if (mounted) setState(() => selected = 'all');
             },
             child: const Text('Delete'),
           ),
@@ -359,6 +375,9 @@ Future<void> matchDialog(BuildContext context,
     final k = i < exPlayers.length ? (exPlayers[i] as Map)['kills'] : 0;
     return TextEditingController(text: '${k ?? 0}');
   });
+
+  var saving = false;
+  String? error;
 
   await showDialog(
     context: context,
@@ -402,39 +421,83 @@ Future<void> matchDialog(BuildContext context,
                   ),
                 ),
               ]),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(error!,
+                    style: const TextStyle(color: Colors.redAccent)),
+              ),
           ]),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
-            onPressed: () async {
-              final players = <Map<String, dynamic>>[];
-              for (int i = 0; i < 4; i++) {
-                final id = picked[i];
-                if (id == null) continue;
-                final u = users.docs.firstWhere((x) => x.id == id).data();
-                players.add({
-                  'uid': id,
-                  'name': (u['name'] ?? '?').toString(),
-                  'kills': int.tryParse(kills[i].text.trim()) ?? 0,
-                });
-              }
-              if (players.isEmpty) return;
-              final pos = int.tryParse(position.text.trim()) ?? 1;
-              final t = title.text.trim();
-              final data = {
-                'title': t,
-                'position': pos,
-                'players': players,
-              };
-              if (existing == null) {
-                await _lb.add({...data, 'time': FieldValue.serverTimestamp()});
-                await _postResult(t, pos, players);
-              } else {
-                await existing.reference.update({...data, 'edited': true});
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
+            onPressed: saving
+                ? null
+                : () async {
+                    final ids = picked.whereType<String>().toList();
+                    final pos = int.tryParse(position.text.trim()) ?? 0;
+                    String? problem;
+                    if (ids.isEmpty) {
+                      problem = 'Pick at least one player';
+                    } else if (ids.toSet().length != ids.length) {
+                      problem = 'The same player is picked twice';
+                    } else if (pos < 1 || pos > 12) {
+                      problem = 'Team position must be 1 to 12';
+                    }
+                    if (problem != null) {
+                      setS(() => error = problem);
+                      return;
+                    }
+                    final players = <Map<String, dynamic>>[];
+                    for (int i = 0; i < 4; i++) {
+                      final id = picked[i];
+                      if (id == null) continue;
+                      final u =
+                          users.docs.firstWhere((x) => x.id == id).data();
+                      players.add({
+                        'uid': id,
+                        'name': (u['name'] ?? '?').toString(),
+                        'kills': int.tryParse(kills[i].text.trim()) ?? 0,
+                      });
+                    }
+                    final t = title.text.trim();
+                    final data = {
+                      'title': t,
+                      'position': pos,
+                      'players': players,
+                    };
+                    // Stops a second tap from adding the match twice
+                    setS(() {
+                      saving = true;
+                      error = null;
+                    });
+                    try {
+                      if (existing == null) {
+                        await _lb.add(
+                            {...data, 'time': FieldValue.serverTimestamp()});
+                      } else {
+                        await existing.reference
+                            .update({...data, 'edited': true});
+                      }
+                    } catch (e) {
+                      if (ctx.mounted) {
+                        setS(() {
+                          saving = false;
+                          error = 'Save failed: $e';
+                        });
+                      }
+                      return;
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (existing == null) {
+                      try {
+                        await _postResult(t, pos, players);
+                      } catch (e) {
+                        debugPrint('result post failed: $e');
+                      }
+                    }
+                  },
             child: const Text('Save'),
           ),
         ],
@@ -444,7 +507,7 @@ Future<void> matchDialog(BuildContext context,
 }
 
 Future<void> _postResult(
-    String title, int pos, List<Map<String, dynamic>> players) {
+    String title, int pos, List<Map<String, dynamic>> players) async {
   final me = FirebaseAuth.instance.currentUser!;
   final totalKills = players.fold<int>(0, (a, p) => a + (p['kills'] as int));
   final b = StringBuffer();
@@ -454,7 +517,11 @@ Future<void> _postResult(
     b.writeln('${mentionOf(p['name'])}: ${p['kills']} kill');
   }
   b.write('Total point = $totalKills kill + ${posPts(pos)} position = ${totalKills + posPts(pos)}');
-  return _fs.collection('chats').doc('squad_room').collection('messages').add({
+  final ref = await _fs
+      .collection('chats')
+      .doc('squad_room')
+      .collection('messages')
+      .add({
     'text': b.toString(),
     'type': 'text',
     'url': '',
@@ -465,4 +532,5 @@ Future<void> _postResult(
     'name': me.displayName ?? 'Admin',
     'time': FieldValue.serverTimestamp(),
   });
+  pushNotify(ref.path);
 }
