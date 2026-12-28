@@ -17,6 +17,7 @@ String previewText(Map<String, dynamic> m) {
   final type = (m['type'] ?? '').toString();
   if (type == 'image') return 'Photo';
   if (type == 'video') return 'Video';
+  if (type == 'audio') return 'Voice message';
   return 'File';
 }
 
