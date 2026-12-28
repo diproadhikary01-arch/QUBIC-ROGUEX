@@ -55,7 +55,7 @@ class _PollPageState extends State<PollPage> {
         return Scaffold(
           backgroundColor: kBg,
           appBar: AppBar(
-              backgroundColor: const Color(0xFF06182E),
+              backgroundColor: kBg,
               title: const Text('Polls')),
           floatingActionButton: isAdmin
               ? FloatingActionButton.extended(
