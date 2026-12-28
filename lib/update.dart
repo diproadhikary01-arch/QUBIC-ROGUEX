@@ -157,7 +157,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     final percent =
         _progress == null ? '$_mb MB' : '${(_progress! * 100).floor()}%';
     return AlertDialog(
-      title: const Text('Update available'),
+      title: const Text('Update available v2'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
