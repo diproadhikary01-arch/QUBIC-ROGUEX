@@ -127,16 +127,22 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     }
   }
 
+  // Shows what the installer answered, so we can find the real problem
   Future<void> _install() async {
     final path = _file;
     if (path == null) return;
-    final result = await OpenFilex.open(
-      path,
-      type: 'application/vnd.android.package-archive',
-    );
-    if (result.type != ResultType.done && mounted) {
-      setState(() => _error = 'Could not open the installer: ${result.message}');
+    setState(() => _error = null);
+    String info;
+    try {
+      final result = await OpenFilex.open(
+        path,
+        type: 'application/vnd.android.package-archive',
+      ).timeout(const Duration(seconds: 10));
+      info = '${result.type.name}: ${result.message}';
+    } catch (e) {
+      info = 'Error: $e';
     }
+    if (mounted) setState(() => _error = info);
   }
 
   @override
