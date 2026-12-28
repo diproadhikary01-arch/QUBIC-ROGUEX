@@ -5,10 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'main.dart';
-import 'squad.dart';
 import 'player_details.dart';
-import 'schedule.dart';
-import 'poll.dart';
 import 'leaderboard.dart' show adminStream;
 
 final _fs = FirebaseFirestore.instance;
@@ -224,38 +221,6 @@ class PrivateTab extends StatelessWidget {
     );
   }
 
-  Widget _smallCard(
-      BuildContext context, IconData icon, String title, Widget page) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => page)),
-        child: Container(
-          height: 60,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0B2A52), Color(0xFF07101F)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: kBlue, width: 1.4),
-            boxShadow: [
-              BoxShadow(color: kBlue.withOpacity(0.35), blurRadius: 14),
-            ],
-          ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, color: kBlue, size: 26),
-            const SizedBox(width: 10),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w800)),
-          ]),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final me = FirebaseAuth.instance.currentUser!.uid;
@@ -281,14 +246,6 @@ class PrivateTab extends StatelessWidget {
                   MaterialPageRoute(
                       builder: (_) => const PlayerDetailsPage())),
             ),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-          child: Row(children: [
-            _smallCard(context, Icons.event, 'Schedule', const SchedulePage()),
-            const SizedBox(width: 12),
-            _smallCard(context, Icons.poll, 'Polls', const PollPage()),
           ]),
         ),
         Padding(
@@ -581,7 +538,6 @@ class _GroupChatState extends State<GroupChat> {
           ),
           body: SafeArea(
             child: Column(children: [
-              if (isAdmin) SquadTools(path: 'groups/${widget.id}'),
               Expanded(child: ChatView('groups/${widget.id}')),
             ]),
           ),
