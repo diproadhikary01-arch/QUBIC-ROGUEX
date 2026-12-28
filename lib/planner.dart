@@ -120,6 +120,11 @@ class _PlannerBodyState extends State<_PlannerBody> {
   CollectionReference<Map<String, dynamic>> get _maps =>
       FirebaseFirestore.instance.collection('maps');
 
+  // Made once: drawing redraws the page many times a second
+  late final Stream<bool> _adminLive = adminStream();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _mapsLive =
+      _maps.snapshots();
+
   String? mapId;
   Tool tool = Tool.move;
   Color color = Colors.redAccent;
@@ -228,6 +233,39 @@ class _PlannerBodyState extends State<_PlannerBody> {
       });
     } catch (e) {
       snack('Publish failed: $e');
+    }
+  }
+
+  Future<void> deleteMap(String id, String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Delete $name?'),
+        content: const Text('The map will be removed for everyone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _maps.doc(id).delete();
+      if (mounted) {
+        setState(() {
+          mapId = null;
+          marks.clear();
+          draft = null;
+          selIdx = null;
+        });
+      }
+    } catch (e) {
+      snack('Delete failed: $e');
     }
   }
 
@@ -904,11 +942,11 @@ class _PlannerBodyState extends State<_PlannerBody> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<bool>(
-      stream: adminStream(),
+      stream: _adminLive,
       builder: (context, a) {
         final isAdmin = a.data == true;
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _maps.snapshots(),
+          stream: _mapsLive,
           builder: (context, s) {
             if (s.hasError) {
               return Center(
@@ -1013,10 +1051,8 @@ class _PlannerBodyState extends State<_PlannerBody> {
                         tooltip: 'Delete map',
                         icon: const Icon(Icons.delete,
                             color: Colors.redAccent),
-                        onPressed: () async {
-                          await _maps.doc(selId).delete();
-                          if (mounted) setState(() => mapId = null);
-                        }),
+                        onPressed: () => deleteMap(
+                            selId, (sel['name'] ?? 'Map').toString())),
                   ],
                   IconButton(
                       tooltip: 'Clear my drawing',
