@@ -21,6 +21,7 @@ dependencies:
   flutter_local_notifications: ^17.2.4
   record: ^7.2.0
   audioplayers: ^6.8.1
+  open_filex: ^4.7.0
 
 flutter:
   uses-material-design: true
