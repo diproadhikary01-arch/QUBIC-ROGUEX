@@ -27,6 +27,7 @@ import 'chat_extras.dart';
 import 'staff.dart';
 import 'schedule.dart';
 import 'poll.dart';
+import 'voice.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -688,6 +689,7 @@ class _ChatViewState extends State<ChatView> {
 
   bool uploading = false;
   bool sending = false;
+  bool recording = false;
 
   // The message being replied to
   Map<String, String>? replyTo;
@@ -785,6 +787,7 @@ class _ChatViewState extends State<ChatView> {
     String url = '',
     String fileName = '',
     bool announce = false,
+    int seconds = 0,
   }) async {
     final u = auth.currentUser;
     if (u == null) return;
@@ -798,6 +801,7 @@ class _ChatViewState extends State<ChatView> {
 
       final ref = await msgs.add({
         if (reply != null) 'replyTo': reply,
+        if (seconds > 0) 'seconds': seconds,
         'text': text,
         'type': type,
         'url': url,
@@ -837,6 +841,32 @@ class _ChatViewState extends State<ChatView> {
       }
     } finally {
       if (mounted) setState(() => sending = false);
+    }
+  }
+
+  // ================= VOICE =================
+
+  Future<void> sendVoice(String path, int seconds) async {
+    setState(() {
+      recording = false;
+      uploading = true;
+    });
+    try {
+      final url = await uploadFile(path, 'voice.m4a');
+      await sendMsg(
+        type: 'audio',
+        url: url,
+        fileName: 'Voice message',
+        seconds: seconds,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not send: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => uploading = false);
     }
   }
 
@@ -1100,6 +1130,14 @@ class _ChatViewState extends State<ChatView> {
               },
             ),
           ),
+        ),
+      );
+    } else if (type == 'audio' && url.isNotEmpty) {
+      children.add(
+        VoiceBubble(
+          url,
+          (m['seconds'] as num?)?.toInt() ?? 0,
+          key: ValueKey(url),
         ),
       );
     } else if ((type == 'video' || type == 'file') && url.isNotEmpty) {
@@ -1723,7 +1761,14 @@ class _ChatViewState extends State<ChatView> {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-                child: Row(
+                child: recording
+                    ? VoiceRecordBar(
+                        onCancel: () {
+                          if (mounted) setState(() => recording = false);
+                        },
+                        onSend: sendVoice,
+                      )
+                    : Row(
                   children: [
                     Expanded(
                       child: Container(
@@ -1757,39 +1802,49 @@ class _ChatViewState extends State<ChatView> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: (uploading || sending) ? null : send,
-                      child: Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [
-                              Color(0xFF00A2FF),
-                              Color(0xFF0050E6),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: ctrl,
+                      builder: (context, value, _) {
+                        final mic = value.text.trim().isEmpty;
+                        return GestureDetector(
+                        onTap: (uploading || sending)
+                            ? null
+                            : mic
+                                ? () => setState(() => recording = true)
+                                : send,
+                        child: Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF00A2FF),
+                                Color(0xFF0050E6),
+                              ],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: kBlue.withOpacity(0.5),
+                                blurRadius: 12,
+                              ),
                             ],
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: kBlue.withOpacity(0.5),
-                              blurRadius: 12,
-                            ),
-                          ],
-                        ),
-                        child: sending
-                            ? const Padding(
-                                padding: EdgeInsets.all(14),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                          child: sending
+                              ? const Padding(
+                                  padding: EdgeInsets.all(14),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Icon(
+                                  mic ? Icons.mic : Icons.send,
                                   color: Colors.white,
                                 ),
-                              )
-                            : const Icon(
-                                Icons.send,
-                                color: Colors.white,
-                              ),
-                      ),
+                        ),
+                      );
+                      },
                     ),
                   ],
                 ),
