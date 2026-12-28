@@ -25,6 +25,8 @@ import 'chat_bg.dart';
 import 'badges.dart';
 import 'chat_extras.dart';
 import 'staff.dart';
+import 'schedule.dart';
+import 'poll.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -899,6 +901,20 @@ class _ChatViewState extends State<ChatView> {
       );
     }
 
+    Widget page(IconData icon, String label, Widget target) {
+      return ListTile(
+        leading: Icon(icon, color: kBlue),
+        title: Text(label),
+        onTap: () {
+          Navigator.pop(context);
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => target),
+          );
+        },
+      );
+    }
+
     showModalBottomSheet(
       context: context,
       backgroundColor: kCard,
@@ -909,6 +925,11 @@ class _ChatViewState extends State<ChatView> {
               item(Icons.photo, 'Photo', 'image'),
               item(Icons.photo_camera, 'Camera', 'camera'),
               item(Icons.videocam, 'Video', 'video'),
+              // Private groups also get Schedule and Polls here
+              if (widget.chatId.startsWith('groups/')) ...[
+                page(Icons.event, 'Schedule', const SchedulePage()),
+                page(Icons.poll, 'Polls', const PollPage()),
+              ],
             ],
           ),
         );
