@@ -98,7 +98,7 @@ class _SchedulePageState extends State<SchedulePage> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-          backgroundColor: const Color(0xFF06182E),
+          backgroundColor: kBg,
           title: const Text('Match Schedule')),
       floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
