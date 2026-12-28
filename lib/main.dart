@@ -28,6 +28,7 @@ import 'staff.dart';
 import 'schedule.dart';
 import 'poll.dart';
 import 'voice.dart';
+import 'inbox_feed.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -431,11 +432,14 @@ class Inbox extends StatelessWidget {
                 );
               }
 
-              final docs = snapshot.data!.docs
+              final users = snapshot.data!.docs
                   .where((d) => d.id != me)
                   .toList();
 
-              return ListView(
+              return InboxFeed(
+                me: me,
+                users: users,
+                builder: (docs, unread) => ListView(
                 padding: const EdgeInsets.all(14),
                 children: [
                   if (docs.isEmpty)
@@ -458,6 +462,7 @@ class Inbox extends StatelessWidget {
                     ].where((x) => x.isNotEmpty).join('  •  ');
 
                     return GestureDetector(
+                      key: ValueKey(d.id),
                       onTap: () {
                         final ids = [me, d.id]..sort();
 
@@ -544,6 +549,7 @@ class Inbox extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            UnreadCount(unread[d.id] ?? ''),
                             const Icon(
                               Icons.chevron_right,
                               color: kBlue,
@@ -555,6 +561,7 @@ class Inbox extends StatelessWidget {
                     );
                   }),
                 ],
+                ),
               );
             },
           ),
