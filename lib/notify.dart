@@ -117,6 +117,8 @@ void _listen(String key, Query<Map<String, dynamic>> q, String label) {
               ? 'Sent a photo'
               : type == 'video'
                   ? 'Sent a video'
+                  : type == 'audio'
+                  ? 'Sent a voice message'
                   : 'Sent a file');
       final mentioned = (d['mentions'] as List?)?.contains(me) == true;
       _show(mentioned ? 'You were mentioned in $label' : '${d['name']} • $label',
