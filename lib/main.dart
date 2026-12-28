@@ -21,6 +21,7 @@ import 'leaderboard.dart';
 import 'notify.dart';
 import 'planner.dart';
 import 'chat_bg.dart';
+import 'badges.dart';
 import 'staff.dart';
 
 final auth = FirebaseAuth.instance;
@@ -491,7 +492,17 @@ class Inbox extends StatelessWidget {
                                   ),
                                 );
                               },
-                              child: avatar(u, n),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  avatar(u, n),
+                                  Positioned(
+                                    left: -7,
+                                    top: -9,
+                                    child: AvatarBadge(d.id),
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
