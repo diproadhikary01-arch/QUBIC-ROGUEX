@@ -1,0 +1,376 @@
+// Reply, seen, typing and pinned message for every chat.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+const _blue = Color(0xFF1E90FF);
+
+/// Short text of a message, used by reply and pin.
+String previewText(Map<String, dynamic> m) {
+  final text = (m['text'] ?? '').toString().replaceAll('\n', ' ').trim();
+  if (text.isNotEmpty) {
+    return text.length > 80 ? '${text.substring(0, 80)}...' : text;
+  }
+  final type = (m['type'] ?? '').toString();
+  if (type == 'image') return 'Photo';
+  if (type == 'video') return 'Video';
+  return 'File';
+}
+
+/// Live "typing" and "seen" data of one chat.
+class ChatSignals extends ChangeNotifier {
+  final DocumentReference<Map<String, dynamic>> chat;
+
+  ChatSignals(this.chat) {
+    _sub = _state.snapshots().listen(_read, onError: (_) {});
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+  }
+
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _sub;
+  Timer? _timer;
+
+  Map<String, dynamic> _seen = {};
+  final Map<String, Object?> _lastAt = {};
+  final Map<String, DateTime> _received = {};
+  final Map<String, String> _names = {};
+  bool _first = true;
+
+  String typingText = '';
+
+  DateTime? _sentTyping;
+  int _sentSeen = 0;
+
+  String get _me => FirebaseAuth.instance.currentUser?.uid ?? '';
+  String get _myName =>
+      FirebaseAuth.instance.currentUser?.displayName ?? 'Player';
+
+  DocumentReference<Map<String, dynamic>> get _state =>
+      chat.collection('meta').doc('state');
+
+  DocumentReference<Map<String, dynamic>> get pinDoc =>
+      chat.collection('meta').doc('pin');
+
+  void _read(DocumentSnapshot<Map<String, dynamic>> s) {
+    final data = s.data() ?? <String, dynamic>{};
+    _seen = Map<String, dynamic>.from((data['seen'] as Map?) ?? {});
+    final typing = Map<String, dynamic>.from((data['typing'] as Map?) ?? {});
+
+    _received.removeWhere((uid, _) => !typing.containsKey(uid));
+    _lastAt.removeWhere((uid, _) => !typing.containsKey(uid));
+
+    typing.forEach((uid, value) {
+      if (uid == _me || value is! Map) return;
+      final at = value['at'];
+      if (_lastAt[uid] != at) {
+        _lastAt[uid] = at;
+        _names[uid] = (value['name'] ?? 'Player').toString();
+        // The first load can hold old entries, so only count later changes.
+        if (!_first) _received[uid] = DateTime.now();
+      }
+    });
+    _first = false;
+    typingText = _typingNow();
+    notifyListeners();
+  }
+
+  String _typingNow() {
+    final now = DateTime.now();
+    final names = [
+      for (final e in _received.entries)
+        if (now.difference(e.value).inSeconds < 6) _names[e.key] ?? 'Player'
+    ];
+    if (names.isEmpty) return '';
+    if (names.length == 1) return '${names.first} is typing...';
+    return '${names.join(', ')} are typing...';
+  }
+
+  void _refresh() {
+    final text = _typingNow();
+    if (text != typingText) {
+      typingText = text;
+      notifyListeners();
+    }
+  }
+
+  /// Names of the other people who have seen a message sent at [time].
+  List<String> seenBy(Timestamp time) {
+    final names = <String>[];
+    _seen.forEach((uid, value) {
+      if (uid == _me || value is! Map) return;
+      final at = value['at'];
+      if (at is Timestamp && at.compareTo(time) >= 0) {
+        names.add((value['name'] ?? 'Player').toString());
+      }
+    });
+    return names;
+  }
+
+  void markSeen(Timestamp time) {
+    final stamp = time.microsecondsSinceEpoch;
+    if (stamp <= _sentSeen || _me.isEmpty) return;
+    _sentSeen = stamp;
+    _state.set({
+      'seen': {
+        _me: {'at': time, 'name': _myName}
+      }
+    }, SetOptions(merge: true)).catchError((_) {});
+  }
+
+  void typing(String text) {
+    if (_me.isEmpty) return;
+    if (text.trim().isEmpty) {
+      stopTyping();
+      return;
+    }
+    final now = DateTime.now();
+    final last = _sentTyping;
+    if (last != null && now.difference(last).inSeconds < 4) return;
+    _sentTyping = now;
+    _state.set({
+      'typing': {
+        _me: {'at': FieldValue.serverTimestamp(), 'name': _myName}
+      }
+    }, SetOptions(merge: true)).catchError((_) {});
+  }
+
+  void stopTyping() {
+    if (_sentTyping == null || _me.isEmpty) return;
+    _sentTyping = null;
+    _state.set({
+      'typing': {_me: FieldValue.delete()}
+    }, SetOptions(merge: true)).catchError((_) {});
+  }
+
+  Future<void> pin(String messageId) {
+    return pinDoc.set({'id': messageId, 'by': _me});
+  }
+
+  Future<void> unpin() => pinDoc.delete();
+
+  @override
+  void dispose() {
+    stopTyping();
+    _sub?.cancel();
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
+/// The pinned message at the top of a chat.
+class PinBanner extends StatefulWidget {
+  final ChatSignals signals;
+  final CollectionReference<Map<String, dynamic>> messages;
+  final bool canPin;
+
+  const PinBanner(this.signals, this.messages, this.canPin, {super.key});
+
+  @override
+  State<PinBanner> createState() => _PinBannerState();
+}
+
+class _PinBannerState extends State<PinBanner> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _pin =
+      widget.signals.pinDoc.snapshots();
+
+  String _id = '';
+  Stream<DocumentSnapshot<Map<String, dynamic>>>? _message;
+
+  void _open(Map<String, dynamic> m) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Pinned: ${m['name'] ?? ''}'),
+        content: SingleChildScrollView(
+          child: SelectableText((m['text'] ?? '').toString().isEmpty
+              ? previewText(m)
+              : m['text'].toString()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _pin,
+      builder: (c, pin) {
+        final id = (pin.data?.data()?['id'] ?? '').toString();
+        if (id.isEmpty) return const SizedBox.shrink();
+        if (id != _id) {
+          _id = id;
+          _message = widget.messages.doc(id).snapshots();
+        }
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          key: ValueKey(id),
+          stream: _message,
+          builder: (c, s) {
+            // Hidden when the pinned message was deleted
+            final m = s.data?.data();
+            if (m == null) return const SizedBox.shrink();
+            return Material(
+              color: const Color(0xFF0B1B33),
+              child: InkWell(
+                onTap: () => _open(m),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.push_pin, color: _blue, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${m['name'] ?? ''}: ${previewText(m)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      if (widget.canPin)
+                        IconButton(
+                          tooltip: 'Unpin',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () =>
+                              widget.signals.unpin().catchError((_) {}),
+                        )
+                      else
+                        const SizedBox(width: 8, height: 36),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// The quoted message inside a reply bubble.
+class QuoteBox extends StatelessWidget {
+  final String name;
+  final String text;
+
+  const QuoteBox(this.name, this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
+          decoration: const BoxDecoration(
+            color: Colors.black26,
+            border: Border(left: BorderSide(color: Colors.white70, width: 3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(name,
+                  style: const TextStyle(
+                      fontSize: 11, fontWeight: FontWeight.bold)),
+              Text(text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: Colors.white70)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Drag a message sideways to reply: others' to the right, mine to the left.
+class SwipeToReply extends StatefulWidget {
+  final bool mine;
+  final VoidCallback onReply;
+  final Widget child;
+
+  const SwipeToReply({
+    required this.mine,
+    required this.onReply,
+    required this.child,
+    super.key,
+  });
+
+  @override
+  State<SwipeToReply> createState() => _SwipeToReplyState();
+}
+
+class _SwipeToReplyState extends State<SwipeToReply> {
+  static const _trigger = 55.0;
+  static const _max = 80.0;
+
+  double _dx = 0;
+  bool _dragging = false;
+
+  void _update(DragUpdateDetails d) {
+    final next = widget.mine
+        ? (_dx + d.delta.dx).clamp(-_max, 0.0)
+        : (_dx + d.delta.dx).clamp(0.0, _max);
+    // A short buzz when it is far enough to reply
+    if (_dx.abs() < _trigger && next.abs() >= _trigger) {
+      HapticFeedback.lightImpact();
+    }
+    setState(() => _dx = next.toDouble());
+  }
+
+  void _end() {
+    final reply = _dx.abs() >= _trigger;
+    setState(() {
+      _dx = 0;
+      _dragging = false;
+    });
+    if (reply) widget.onReply();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => setState(() => _dragging = true),
+      onHorizontalDragUpdate: _update,
+      onHorizontalDragEnd: (_) => _end(),
+      onHorizontalDragCancel: _end,
+      child: Stack(
+        children: [
+          if (_dx != 0)
+            Positioned.fill(
+              child: Align(
+                alignment: widget.mine
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                child: Opacity(
+                  opacity: (_dx.abs() / _trigger).clamp(0.0, 1.0).toDouble(),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Icon(Icons.reply, color: _blue, size: 22),
+                  ),
+                ),
+              ),
+            ),
+          AnimatedContainer(
+            duration: Duration(milliseconds: _dragging ? 0 : 180),
+            curve: Curves.easeOut,
+            transform: Matrix4.translationValues(_dx, 0, 0),
+            child: widget.child,
+          ),
+        ],
+      ),
+    );
+  }
+}
