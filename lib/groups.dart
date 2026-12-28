@@ -83,10 +83,7 @@ class GeneralChat extends StatelessWidget {
           Container(
             padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [Color(0xFF06182E), kBg],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter),
+              color: kBg,
               border:
                   Border(bottom: BorderSide(color: kBlue.withOpacity(0.25))),
             ),
@@ -112,11 +109,6 @@ class GeneralChat extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w800)),
-                      Text('Everyone in one place',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: Colors.white54, fontSize: 11)),
                     ]),
               ),
               IconButton(
@@ -480,7 +472,7 @@ class _GroupChatState extends State<GroupChat> {
           backgroundColor: kBg,
           resizeToAvoidBottomInset: true,
           appBar: AppBar(
-            backgroundColor: const Color(0xFF06182E),
+            backgroundColor: kBg,
             titleSpacing: 0,
             title: Row(children: [
               GestureDetector(
@@ -618,7 +610,7 @@ class MembersPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-          backgroundColor: const Color(0xFF06182E),
+          backgroundColor: kBg,
           title: const Text('Members')),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: gref.snapshots(),
