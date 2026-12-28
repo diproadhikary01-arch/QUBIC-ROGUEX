@@ -571,6 +571,28 @@ class ProfileBadges extends StatelessWidget {
   }
 }
 
+/// One small badge for the top left corner of a picture in a list.
+class AvatarBadge extends StatelessWidget {
+  final String uid;
+  const AvatarBadge(this.uid, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _doc(uid).snapshots(),
+      builder: (c, s) {
+        final list = _badgesOf(s.data?.data());
+        for (final key in _names.keys) {
+          if (list.contains(key)) {
+            return Image(image: _images[key]!, width: 28, height: 28);
+          }
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
+}
+
 /// Lets an admin give or remove badges. Hidden for everyone else.
 class BadgePicker extends StatelessWidget {
   final String uid;
