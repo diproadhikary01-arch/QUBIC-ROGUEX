@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'reset.dart';
 
 const blue = Color(0xFF1E90FF);
 
@@ -74,23 +75,14 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> forgotPassword() async {
-    final address = email.text.trim();
-    String message;
-    if (address.isEmpty) {
-      message = 'Enter your email address first';
-    } else {
-      try {
-        await FirebaseAuth.instance.sendPasswordResetEmail(email: address);
-        message = 'Reset link sent to $address. Check Spam too.';
-      } on FirebaseAuthException catch (e) {
-        message = e.message ?? e.code;
-      }
-    }
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    }
+  // Opens the 6 digit code screen
+  void forgotPassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ResetPassword(email: email.text.trim()),
+      ),
+    );
   }
 
   Future<void> google() async {
