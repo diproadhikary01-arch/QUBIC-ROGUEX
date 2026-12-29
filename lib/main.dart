@@ -952,8 +952,10 @@ class _ChatViewState extends State<ChatView> {
               item(Icons.videocam, 'Video', 'video'),
               // Private groups also get Schedule and Polls here
               if (widget.chatId.startsWith('groups/')) ...[
-                page(Icons.event, 'Schedule', const SchedulePage()),
-                page(Icons.poll, 'Polls', const PollPage()),
+                page(Icons.event, 'Schedule',
+                    SchedulePage(groupId: widget.chatId.substring(7))),
+                page(Icons.poll, 'Polls',
+                    PollPage(groupId: widget.chatId.substring(7))),
               ],
             ],
           ),
