@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 const _api =
     'https://api.github.com/repos/diproadhikary01-arch/QUBIC-ROGUEX/releases/latest';
 
+const _blue = Color(0xFF1E90FF);
+
 void _msg(BuildContext context, String text) {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -30,7 +32,7 @@ Future<void> checkForUpdate(BuildContext context, {bool manual = false}) async {
     final latest = int.tryParse(tag.replaceAll('build-', '')) ?? 0;
     if (latest <= current) {
       if (manual) {
-        _msg(context, 'You are on the latest version (build $current)');
+        _showLatest(context, current);
       }
       return;
     }
@@ -49,6 +51,69 @@ Future<void> checkForUpdate(BuildContext context, {bool manual = false}) async {
   } catch (e) {
     if (manual) _msg(context, 'Update check failed: $e');
   }
+}
+
+// Shown when the person checks and already has the newest build
+void _showLatest(BuildContext context, int build) {
+  if (!context.mounted) return;
+  showDialog<void>(
+    context: context,
+    builder: (d) => Dialog(
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 26, 22, 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF07101F),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: _blue, width: 1.4),
+          boxShadow: [
+            BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 28),
+          ],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.verified, color: _blue, size: 62),
+          const SizedBox(height: 14),
+          const Text("YOU'RE UP TO DATE",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 2)),
+          const SizedBox(height: 14),
+          _buildBox('LATEST BUILD', build, true),
+          const SizedBox(height: 10),
+          TextButton(
+              onPressed: () => Navigator.pop(d), child: const Text('OK')),
+        ]),
+      ),
+    ),
+  );
+}
+
+// Small card that shows one build number
+Widget _buildBox(String label, int build, bool latest) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    decoration: BoxDecoration(
+      color: latest ? _blue.withOpacity(0.18) : Colors.white10,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: latest ? _blue : Colors.white24),
+    ),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(label,
+          style: TextStyle(
+              fontSize: 9,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
+              color: latest ? _blue : Colors.white54)),
+      const SizedBox(height: 2),
+      Text('#$build',
+          style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: latest ? Colors.white : Colors.white54)),
+    ]),
+  );
 }
 
 class _UpdateDialog extends StatefulWidget {
@@ -127,22 +192,22 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     }
   }
 
-  // Shows what the installer answered, so we can find the real problem
+  // Shows a message only when the installer reports a problem
   Future<void> _install() async {
     final path = _file;
     if (path == null) return;
     setState(() => _error = null);
-    String info;
+    String? problem;
     try {
       final result = await OpenFilex.open(
         path,
         type: 'application/vnd.android.package-archive',
       ).timeout(const Duration(seconds: 10));
-      info = '${result.type.name}: ${result.message}';
+      if (result.type != ResultType.done) problem = result.message;
     } catch (e) {
-      info = 'Error: $e';
+      problem = 'Error: $e';
     }
-    if (mounted) setState(() => _error = info);
+    if (mounted) setState(() => _error = problem);
   }
 
   @override
@@ -156,46 +221,119 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     final ready = _file != null;
     final percent =
         _progress == null ? '$_mb MB' : '${(_progress! * 100).floor()}%';
-    return AlertDialog(
-      title: const Text('Update available v2'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(ready
-              ? 'Download complete. Tap Install. If Android asks, allow '
-                  'this app to install updates, then tap Install again.'
-              : 'Build ${widget.latest} is ready. You are on build '
-                  '${widget.current}.'),
-          if (_busy) ...[
-            const SizedBox(height: 16),
-            LinearProgressIndicator(value: _progress),
-            const SizedBox(height: 6),
-            Text('Downloading... $percent'),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.redAccent)),
-          ],
-        ],
-      ),
-      actions: [
-        if (_error != null)
-          TextButton(
-            onPressed: () => launchUrl(Uri.parse(widget.url),
-                mode: LaunchMode.externalApplication),
-            child: const Text('Use browser'),
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 24, 22, 12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0B2244), Color(0xFF050A14)],
           ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(_busy ? 'Cancel' : 'Later'),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: _blue, width: 1.4),
+          boxShadow: [
+            BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 28),
+          ],
         ),
-        if (!_busy)
-          FilledButton(
-            onPressed: ready ? _install : _download,
-            child: Text(ready ? 'Install' : 'Update'),
-          ),
-      ],
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 76,
+              height: 76,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.black,
+                border: Border.all(color: _blue, width: 2),
+                boxShadow: [
+                  BoxShadow(color: _blue.withOpacity(0.6), blurRadius: 18),
+                ],
+              ),
+              child: ClipOval(child: Image.asset('assets/icon.png')),
+            ),
+            const SizedBox(height: 16),
+            Text(ready ? 'READY TO INSTALL' : 'NEW UPDATE',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2.5)),
+            const SizedBox(height: 4),
+            const Text('QUBIC ROGUEX',
+                style: TextStyle(
+                    color: _blue,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 3)),
+            const SizedBox(height: 16),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Flexible(child: _buildBox('YOUR BUILD', widget.current, false)),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(Icons.double_arrow, color: _blue),
+              ),
+              Flexible(child: _buildBox('LATEST BUILD', widget.latest, true)),
+            ]),
+            const SizedBox(height: 16),
+            Text(
+                ready
+                    ? 'Your upgrade is locked and loaded. If Android asks, '
+                        'allow installs, then tap Install Now again.'
+                    : 'A sharper, stronger version is here. Gear up and '
+                        'stay ahead with your squad.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, height: 1.5)),
+            const SizedBox(height: 10),
+            const Text('Together We Rise',
+                style: TextStyle(color: _blue, fontStyle: FontStyle.italic)),
+            if (_busy) ...[
+              const SizedBox(height: 18),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                    value: _progress,
+                    minHeight: 8,
+                    color: _blue,
+                    backgroundColor: Colors.white12),
+              ),
+              const SizedBox(height: 8),
+              Text('Powering up... $percent'),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.redAccent)),
+              TextButton(
+                onPressed: () => launchUrl(Uri.parse(widget.url),
+                    mode: LaunchMode.externalApplication),
+                child: const Text('Use browser'),
+              ),
+            ],
+            const SizedBox(height: 18),
+            if (!_busy)
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: _blue, foregroundColor: Colors.white),
+                  onPressed: ready ? _install : _download,
+                  child: Text(ready ? 'INSTALL NOW' : 'UPGRADE NOW',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, letterSpacing: 2)),
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(_busy ? 'Cancel' : 'Maybe later',
+                  style: const TextStyle(color: Colors.white54)),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
