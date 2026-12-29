@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
+import 'notify.dart';
 import 'squad.dart' show postAnnouncement;
 import 'leaderboard.dart' show adminStream;
 
@@ -39,8 +40,30 @@ Future<void> _run(BuildContext context, Future<void> Function() action) async {
   }
 }
 
+// Posts the announcement inside one private group only
+Future<void> _announceInGroup(String groupId, String text) async {
+  final u = FirebaseAuth.instance.currentUser!;
+  final ref = await FirebaseFirestore.instance
+      .collection('groups')
+      .doc(groupId)
+      .collection('messages')
+      .add({
+    'text': text,
+    'type': 'text',
+    'url': '',
+    'fileName': '',
+    'uid': u.uid,
+    'name': u.displayName ?? 'Player',
+    'time': FieldValue.serverTimestamp(),
+    'announce': true,
+    'mentions': <String>[],
+  });
+  pushNotify(ref.path);
+}
+
 class SchedulePage extends StatefulWidget {
-  const SchedulePage({super.key});
+  final String? groupId;
+  const SchedulePage({this.groupId, super.key});
 
   @override
   State<SchedulePage> createState() => _SchedulePageState();
@@ -81,15 +104,21 @@ class _SchedulePageState extends State<SchedulePage> {
         context: context, builder: (_) => const _MatchDialog());
     if (match == null || !mounted) return;
     await _run(context, () async {
+      final group = widget.groupId;
       await _matches.add({
         'title': match.title,
         'note': match.note,
         'at': Timestamp.fromDate(match.at),
         'by': FirebaseAuth.instance.currentUser!.uid,
+        if (group != null) 'group': group,
       });
-      // Posted in General Chat so that everyone gets a notification
-      await postAnnouncement('squad_room',
-          'New match: ${match.title}\n${_when(match.at)}\nOpen Schedule and mark Ready or Busy.');
+      final text =
+          'New match: ${match.title}\n${_when(match.at)}\nOpen Schedule and mark Ready or Busy.';
+      if (group != null) {
+        await _announceInGroup(group, text);
+      } else {
+        await postAnnouncement('squad_room', text);
+      }
     });
   }
 
@@ -115,7 +144,10 @@ class _SchedulePageState extends State<SchedulePage> {
           if (!s.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final docs = s.data!.docs;
+          // Only the matches of this group
+          final docs = s.data!.docs
+              .where((d) => d.data()['group'] == widget.groupId)
+              .toList();
           if (docs.isEmpty) {
             return const Center(
                 child: Text('No upcoming matches',
