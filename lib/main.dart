@@ -231,7 +231,9 @@ class Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      // Same height as the General Chat header
+      height: 61,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: kBg,
         border: Border(
@@ -244,20 +246,14 @@ class Header extends StatelessWidget {
         children: [
           if (logo)
             Container(
-              width: 46,
-              height: 46,
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.all(4),
+              width: 34,
+              height: 34,
+              margin: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.black,
                 border: Border.all(color: kBlue, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: kBlue.withOpacity(0.5),
-                    blurRadius: 10,
-                  ),
-                ],
               ),
               child: ClipOval(
                 child: Image.asset(
@@ -274,9 +270,11 @@ class Header extends StatelessWidget {
             ),
           Expanded(
             child: Text(
-              title,
+              title.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 24,
+                fontSize: 16,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -366,8 +364,8 @@ class Inbox extends StatelessWidget {
             );
           },
           child: Container(
-            width: 48,
-            height: 48,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: kCard,
@@ -1593,7 +1591,7 @@ class _ChatViewState extends State<ChatView> {
                                       onTap: () {
                                         final uid = (m['uid'] ?? '').toString();
                                         if (uid.isEmpty) return;
-  
+
                                         Navigator.push(
                                           context,
                                           MaterialPageRoute(
