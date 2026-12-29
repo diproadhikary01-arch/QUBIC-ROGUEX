@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
+import 'notify.dart';
 import 'squad.dart' show postAnnouncement;
 import 'leaderboard.dart' show adminStream;
 
@@ -18,8 +19,30 @@ Future<void> _run(BuildContext context, Future<void> Function() action) async {
   }
 }
 
+// Posts the announcement inside one private group only
+Future<void> _announceInGroup(String groupId, String text) async {
+  final u = FirebaseAuth.instance.currentUser!;
+  final ref = await FirebaseFirestore.instance
+      .collection('groups')
+      .doc(groupId)
+      .collection('messages')
+      .add({
+    'text': text,
+    'type': 'text',
+    'url': '',
+    'fileName': '',
+    'uid': u.uid,
+    'name': u.displayName ?? 'Player',
+    'time': FieldValue.serverTimestamp(),
+    'announce': true,
+    'mentions': <String>[],
+  });
+  pushNotify(ref.path);
+}
+
 class PollPage extends StatefulWidget {
-  const PollPage({super.key});
+  final String? groupId;
+  const PollPage({this.groupId, super.key});
 
   @override
   State<PollPage> createState() => _PollPageState();
@@ -27,22 +50,27 @@ class PollPage extends StatefulWidget {
 
 class _PollPageState extends State<PollPage> {
   final _stream =
-      _polls.orderBy('time', descending: true).limit(20).snapshots();
+      _polls.orderBy('time', descending: true).limit(100).snapshots();
 
   Future<void> add() async {
     final poll = await showDialog<_NewPoll>(
         context: context, builder: (_) => const _PollDialog());
     if (poll == null || !mounted) return;
     await _run(context, () async {
+      final group = widget.groupId;
       await _polls.add({
         'question': poll.question,
         'options': poll.options,
         'time': FieldValue.serverTimestamp(),
         'by': FirebaseAuth.instance.currentUser!.uid,
+        if (group != null) 'group': group,
       });
-      // Posted in General Chat so that everyone gets a notification
-      await postAnnouncement(
-          'squad_room', 'New poll: ${poll.question}\nOpen Polls to vote.');
+      final text = 'New poll: ${poll.question}\nOpen Polls to vote.';
+      if (group != null) {
+        await _announceInGroup(group, text);
+      } else {
+        await postAnnouncement('squad_room', text);
+      }
     });
   }
 
@@ -72,7 +100,10 @@ class _PollPageState extends State<PollPage> {
               if (!s.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final docs = s.data!.docs;
+              // Only the polls of this group
+              final docs = s.data!.docs
+                  .where((d) => d.data()['group'] == widget.groupId)
+                  .toList();
               if (docs.isEmpty) {
                 return const Center(
                     child: Text('No polls yet',
