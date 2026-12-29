@@ -598,6 +598,8 @@ class BadgePicker extends StatelessWidget {
   final String uid;
   const BadgePicker(this.uid, {super.key});
 
+  static const _blue = Color(0xFF1E90FF);
+
   Future<void> _set(BuildContext context, String key, bool give) async {
     try {
       await _doc(uid).set({
@@ -613,6 +615,59 @@ class BadgePicker extends StatelessWidget {
     }
   }
 
+  // One badge tile; all three have the same size
+  Widget _tile(BuildContext context, String key, bool on) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _set(context, key, !on),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 112,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: on
+                  ? const [Color(0xFF0B3A70), Color(0xFF0A1830)]
+                  : const [Color(0xFF0A1220), Color(0xFF070D18)],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: on ? _blue : Colors.white12, width: on ? 1.6 : 1),
+            boxShadow: on
+                ? [BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 12)]
+                : null,
+          ),
+          child: Stack(children: [
+            Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Opacity(
+                  opacity: on ? 1 : 0.45,
+                  child: Image(image: _images[key]!, width: 52, height: 52),
+                ),
+                const SizedBox(height: 8),
+                Text(_names[key]!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: on ? Colors.white : Colors.white54)),
+              ]),
+            ),
+            if (on)
+              const Positioned(
+                right: 6,
+                top: 6,
+                child: Icon(Icons.check_circle, color: _blue, size: 18),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<bool>(
@@ -623,21 +678,30 @@ class BadgePicker extends StatelessWidget {
           stream: _doc(uid).snapshots(),
           builder: (c, s) {
             final list = _badgesOf(s.data?.data());
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+            return Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF070D18),
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: _blue, width: 1.4),
+                boxShadow: [
+                  BoxShadow(color: _blue.withOpacity(0.35), blurRadius: 14),
+                ],
+              ),
               child: Column(children: [
-                const Text('Badges (only admins can change these)',
-                    style: TextStyle(color: Colors.white70)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
+                const Text('BADGES',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 3)),
+                const SizedBox(height: 2),
+                const Text('Only admins can change these',
+                    style: TextStyle(fontSize: 11, color: Colors.white54)),
+                const SizedBox(height: 12),
+                Row(children: [
                   for (final key in _names.keys)
-                    FilterChip(
-                      avatar: Image(image: _images[key]!),
-                      label: Text(_names[key]!),
-                      selected: list.contains(key),
-                      showCheckmark: true,
-                      onSelected: (v) => _set(context, key, v),
-                    ),
+                    _tile(context, key, list.contains(key)),
                 ]),
               ]),
             );
