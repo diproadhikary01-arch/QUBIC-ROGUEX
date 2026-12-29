@@ -114,55 +114,50 @@ class Profile extends StatelessWidget {
             j == null ? '-' : '${months[j.month - 1]} ${j.day}, ${j.year}';
 
         return Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF031428), Colors.black],
-            ),
-          ),
+          // Same colour as the top bar
+          color: const Color(0xFF031428),
           child: ListView(padding: const EdgeInsets.all(16), children: [
             const SizedBox(height: 8),
             Stack(children: [
-                Center(
-                  child: Stack(children: [
-                    Container(
-                      width: 150,
-                      height: 150,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.black,
-                        border: Border.all(color: _blue, width: 4),
-                        boxShadow: [
-                          BoxShadow(
-                              color: _blue.withOpacity(0.6), blurRadius: 24)
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: photo.isEmpty
-                            ? Image.asset('assets/icon.png', fit: BoxFit.cover)
-                            : Image.memory(base64Decode(photo),
-                                fit: BoxFit.cover,
-                                width: 130,
-                                height: 130,
-                                gaplessPlayback: true),
+              Center(
+                child: Stack(children: [
+                  Container(
+                    width: 150,
+                    height: 150,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black,
+                      border: Border.all(color: _blue, width: 4),
+                      boxShadow: [
+                        BoxShadow(
+                            color: _blue.withOpacity(0.6), blurRadius: 24)
+                      ],
+                    ),
+                    child: ClipOval(
+                      child: photo.isEmpty
+                          ? Image.asset('assets/icon.png', fit: BoxFit.cover)
+                          : Image.memory(base64Decode(photo),
+                              fit: BoxFit.cover,
+                              width: 130,
+                              height: 130,
+                              gaplessPlayback: true),
+                    ),
+                  ),
+                  Positioned(
+                    right: 4,
+                    bottom: 4,
+                    child: GestureDetector(
+                      onTap: () => pickPhoto(context),
+                      child: const CircleAvatar(
+                        radius: 20,
+                        backgroundColor: _blue,
+                        child: Icon(Icons.camera_alt, color: Colors.white),
                       ),
                     ),
-                    Positioned(
-                      right: 4,
-                      bottom: 4,
-                      child: GestureDetector(
-                        onTap: () => pickPhoto(context),
-                        child: const CircleAvatar(
-                          radius: 20,
-                          backgroundColor: _blue,
-                          child: Icon(Icons.camera_alt, color: Colors.white),
-                        ),
-                      ),
-                    ),
-                  ]),
-                ),
+                  ),
+                ]),
+              ),
               Positioned(left: 0, top: 0, child: ProfileBadges(u.uid)),
             ]),
             const SizedBox(height: 14),
@@ -234,10 +229,8 @@ class Profile extends StatelessWidget {
                     child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const MySquad()));
+                    Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const MySquad()));
                   },
                   child: Column(children: [
                     const Icon(Icons.shield, color: _blue),
