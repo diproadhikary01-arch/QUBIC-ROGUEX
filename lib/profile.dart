@@ -252,6 +252,14 @@ class Profile extends StatelessWidget {
               pad: const EdgeInsets.symmetric(vertical: 18),
             ),
             BadgePicker(u.uid),
+            if (staff == 'owner')
+              tile(Icons.person_remove, 'Delete Accounts',
+                  'Only the Owner can remove players', () {
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const ManageAccounts()));
+              }, color: Colors.redAccent),
             tile(Icons.person, 'Edit Profile', 'Update your information', () {
               Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const EditProfile()));
@@ -469,6 +477,94 @@ class _MySquadState extends State<MySquad> {
                 ),
               ]),
             ),
+    );
+  }
+}
+
+// ================= OWNER: DELETE ACCOUNTS =================
+
+class ManageAccounts extends StatelessWidget {
+  const ManageAccounts({super.key});
+
+  Future<void> remove(BuildContext context, String uid, String name) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Delete $name?'),
+        content: const Text(
+            'The profile will be removed for ever. This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+
+    try {
+      // Take the player out of every private group first
+      final groups = await _fs
+          .collection('groups')
+          .where('members', arrayContains: uid)
+          .get();
+      for (final g in groups.docs) {
+        await g.reference.update({
+          'members': FieldValue.arrayRemove([uid]),
+          // The Owner takes over groups this player was admin of
+          if (g.data()['admin'] == uid) 'admin': _fa.currentUser!.uid,
+        });
+      }
+      await _fs.collection('users').doc(uid).delete();
+      messenger.showSnackBar(SnackBar(content: Text('$name deleted')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not delete: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = _fa.currentUser!.uid;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Delete Accounts')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _fs.collection('users').snapshots(),
+        builder: (context, s) {
+          if (s.hasError) {
+            return const Center(child: Text('Could not load players'));
+          }
+          if (!s.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          // The Owner's own account is never in this list
+          final users = s.data!.docs
+              .where((d) => d.id != me && d.data()['staff'] != 'owner')
+              .toList();
+          if (users.isEmpty) {
+            return const Center(child: Text('No players'));
+          }
+          return ListView(
+            children: users.map((d) {
+              final name = (d.data()['name'] ?? 'Player').toString();
+              return ListTile(
+                leading: const Icon(Icons.person),
+                title: Text(name),
+                subtitle: Text((d.data()['email'] ?? '').toString()),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_forever,
+                      color: Colors.redAccent),
+                  onPressed: () => remove(context, d.id, name),
+                ),
+              );
+            }).toList(),
+          );
+        },
+      ),
     );
   }
 }
