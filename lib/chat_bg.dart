@@ -46,17 +46,19 @@ class _BackgroundPainter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final rect = Offset.zero & s;
 
+    // Top colour is the same as the header
     canvas.drawRect(
       rect,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF07101F), Color(0xFF050A14), Color(0xFF03060D)],
+          colors: [Color(0xFF050A14), Color(0xFF050A14), Color(0xFF03060D)],
         ).createShader(rect),
     );
 
-    _glow(canvas, Offset(s.width, s.height * 0.12), s.width * 0.9,
+    // Glows stay away from the top, so no line shows under the header
+    _glow(canvas, Offset(s.width, s.height * 0.45), s.width * 0.9,
         const Color(0xFF1E90FF).withOpacity(0.14));
     _glow(canvas, Offset(0, s.height * 0.78), s.width * 0.95,
         const Color(0xFF0050E6).withOpacity(0.13));
