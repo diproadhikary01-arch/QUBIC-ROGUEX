@@ -1606,6 +1606,11 @@ class _ChatViewState extends State<ChatView> {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
+                                          AvatarBadge(
+                                            (m['uid'] ?? '').toString(),
+                                            size: 18,
+                                            gap: 4,
+                                          ),
                                           Text(
                                             (m['name'] ?? '').toString(),
                                             style: TextStyle(
@@ -1613,11 +1618,6 @@ class _ChatViewState extends State<ChatView> {
                                               color: kBlue,
                                               fontWeight: FontWeight.bold,
                                             ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          AvatarBadge(
-                                            (m['uid'] ?? '').toString(),
-                                            size: 18,
                                           ),
                                           const SizedBox(width: 4),
                                           StaffBadge(
