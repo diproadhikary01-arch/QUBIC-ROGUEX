@@ -1,18 +1,23 @@
 // Voice and video calls (Agora), for private chats, groups and General Chat.
 // The call state of a chat is kept in <chat>/meta/call.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 
-import 'agora_config.dart'; // made by the build workflow
 import 'notify.dart' show pushNotify;
 
 final navigatorKey = GlobalKey<NavigatorState>();
+
+// The server makes the key that lets this phone into the call
+const _tokenUrl =
+    'https://roguex-push.diproadhikary01.workers.dev/agora/token';
 
 const _blue = Color(0xFF1E90FF);
 const _bg = Color(0xFF050A14);
@@ -199,11 +204,6 @@ Future<void> startCall(String chatId, String title, bool video) async {
   }
   _busy = true;
   try {
-    if (agoraAppId.isEmpty) {
-      _say('Call is not set up: AGORA_APP_ID is missing');
-      return;
-    }
-
     final ref = _callDoc(chatId);
     final agoraUid = Random().nextInt(0x7ffffffe) + 1;
     final mine = {
@@ -482,10 +482,33 @@ class _CallScreenState extends State<CallScreen> {
     if (mounted) setState(() => status = text);
   }
 
+  Future<({String appId, String token})> fetchKey() async {
+    final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+    final res = await http
+        .post(Uri.parse(_tokenUrl),
+            headers: {
+              'Authorization': 'Bearer $idToken',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'chatId': widget.chatId}))
+        .timeout(const Duration(seconds: 15));
+    Object? data;
+    try {
+      data = jsonDecode(res.body);
+    } catch (_) {} // the old server answers in plain text
+    if (data is Map && data['token'] is String && data['appId'] is String) {
+      return (appId: data['appId'] as String, token: data['token'] as String);
+    }
+    throw (data is Map ? data['error'] : null) ??
+        'call server is not ready (${res.statusCode})';
+  }
+
   Future<void> join() async {
     try {
-      await engine.initialize(const RtcEngineContext(
-        appId: agoraAppId,
+      final key = await fetchKey();
+      if (!mounted) return;
+      await engine.initialize(RtcEngineContext(
+        appId: key.appId,
         channelProfile: ChannelProfileType.channelProfileCommunication,
       ));
 
@@ -531,7 +554,7 @@ class _CallScreenState extends State<CallScreen> {
       if (!mounted) return;
 
       await engine.joinChannel(
-        token: '',
+        token: key.token,
         channelId: widget.channel,
         uid: widget.agoraUid,
         options: ChannelMediaOptions(
