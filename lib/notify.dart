@@ -30,6 +30,11 @@ Future<void> initNotifications() async {
   // The channel must exist before a push arrives while the app is closed
   await android?.createNotificationChannel(_channel);
   await android?.requestNotificationsPermission();
+  // Every phone joins this topic to hear about app updates.
+  // Not awaited, so a slow network cannot delay app start.
+  FirebaseMessaging.instance.subscribeToTopic('updates').catchError((e) {
+    debugPrint('topic failed: $e');
+  });
 }
 
 /// Asks the server to notify the receivers of a message that was just saved.
