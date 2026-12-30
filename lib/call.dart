@@ -1,4 +1,5 @@
 // Voice and video calls (Agora), for private chats, groups and General Chat.
+// A call keeps running when its screen is closed; a notification controls it.
 // The call state of a chat is kept in <chat>/meta/call.
 import 'dart:async';
 import 'dart:convert';
@@ -8,6 +9,7 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 
@@ -28,7 +30,16 @@ typedef _Doc = DocumentReference<Map<String, dynamic>>;
 final List<StreamSubscription<dynamic>> _subs = [];
 final Set<String> _watched = {};
 final Set<String> _rung = {};
-bool _busy = false; // in a call, or starting one
+bool _starting = false;
+bool _screenOpen = false;
+Future<void>? _closing; // the last call, while it is shutting down
+
+/// The call this phone is in now.
+final ValueNotifier<_CallSession?> _active = ValueNotifier(null);
+
+/// Running calls of my chats, by chat id.
+final ValueNotifier<Map<String, Map<String, dynamic>>> _calls =
+    ValueNotifier({});
 
 String get _me => FirebaseAuth.instance.currentUser?.uid ?? '';
 String get _myName =>
@@ -63,14 +74,42 @@ void _say(String text) {
 
 // ================= START / STOP LISTENING =================
 
-Future<void> setupCalls() async {}
+Future<void> setupCalls() async {
+  FlutterForegroundTask.initCommunicationPort();
+  FlutterForegroundTask.addTaskDataCallback(_fromNotification);
+  FlutterForegroundTask.init(
+    androidNotificationOptions: AndroidNotificationOptions(
+      channelId: 'ongoing_call',
+      channelName: 'Ongoing call',
+      onlyAlertOnce: true,
+    ),
+    iosNotificationOptions: const IOSNotificationOptions(),
+    foregroundTaskOptions: ForegroundTaskOptions(
+      eventAction: ForegroundTaskEventAction.nothing(),
+      allowWifiLock: true,
+      allowAutoRestart: false,
+      stopWithTask: true,
+    ),
+  );
+}
+
+// A button of the call notification, or the notification itself
+void _fromNotification(Object data) {
+  final call = _active.value;
+  if (call == null) return;
+  if (data == 'mute') call.toggleMute();
+  if (data == 'end') call.end();
+  if (data == 'open') _openScreen();
+}
 
 /// Rings for private and group calls while the app is open.
 Future<void> startCalls() async {
-  await stopCalls();
+  _unwatch();
   final me = _me;
   if (me.isEmpty) return;
   final db = FirebaseFirestore.instance;
+
+  _watch('squad_room');
 
   _subs.add(db.collection('users').snapshots().listen((s) {
     for (final d in s.docs) {
@@ -89,24 +128,42 @@ Future<void> startCalls() async {
   }, onError: (_) {}));
 }
 
-Future<void> stopCalls() async {
+void _unwatch() {
   for (final s in _subs) {
     s.cancel();
   }
   _subs.clear();
   _watched.clear();
+  _calls.value = {};
+}
+
+/// Call on sign out.
+Future<void> stopCalls() async {
+  _unwatch();
+  await _active.value?.end();
 }
 
 void _watch(String chatId) {
   if (!_watched.add(chatId)) return;
   _subs.add(_callDoc(chatId).snapshots().listen((s) {
     final d = s.data();
+    final all = Map<String, Map<String, dynamic>>.from(_calls.value);
+    if (d == null || !_isLive(d)) {
+      all.remove(chatId);
+    } else {
+      all[chatId] = d;
+    }
+    _calls.value = all;
+
+    // General Chat does not ring
+    if (chatId == 'squad_room') return;
     if (d == null || s.metadata.hasPendingWrites) return;
     final started = d['startedAt'];
     final channel = (d['channel'] ?? '').toString();
     if (d['by'] == _me || channel.isEmpty || started is! Timestamp) return;
     if (DateTime.now().difference(started.toDate()).inSeconds > 45) return;
-    if (_busy || !_isLive(d) || !_rung.add(channel)) return;
+    if (_starting || _active.value != null) return;
+    if (!_isLive(d) || !_rung.add(channel)) return;
     _ring(chatId, d);
   }, onError: (_) {}));
 }
@@ -171,25 +228,38 @@ class _RingingState extends State<_Ringing> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: _card,
-      title: Text(widget.video ? 'Incoming video call' : 'Incoming voice call'),
-      content: Text(widget.title == widget.by
-          ? '${widget.by} is calling you'
-          : '${widget.by} started a call in ${widget.title}'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Decline',
-              style: TextStyle(color: Colors.redAccent)),
-        ),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: Colors.green),
-          icon: Icon(widget.video ? Icons.videocam : Icons.call),
-          label: const Text('Join'),
-          onPressed: () => Navigator.pop(context, true),
-        ),
-      ],
+    final caller = _calls.value[widget.chatId]?['by']?.toString() ?? '';
+    return Dialog.fullscreen(
+      backgroundColor: _bg,
+      child: SafeArea(
+        child: Column(children: [
+          const Spacer(),
+          _Face(caller, widget.by, 64),
+          const SizedBox(height: 20),
+          Text(widget.by,
+              textAlign: TextAlign.center,
+              style:
+                  const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(
+              [
+                widget.video ? 'Incoming video call' : 'Incoming voice call',
+                if (widget.title != widget.by) widget.title,
+              ].join('  •  '),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white60)),
+          const Spacer(flex: 2),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            _Round(Icons.call_end, 'Decline', Colors.redAccent,
+                () => Navigator.pop(context, false),
+                size: 68),
+            _Round(widget.video ? Icons.videocam : Icons.call, 'Join',
+                Colors.green, () => Navigator.pop(context, true),
+                size: 68),
+          ]),
+          const SizedBox(height: 40),
+        ]),
+      ),
     );
   }
 }
@@ -198,12 +268,18 @@ class _RingingState extends State<_Ringing> {
 
 /// Joins the live call of a chat, or starts a new one.
 Future<void> startCall(String chatId, String title, bool video) async {
-  if (_busy) {
+  final running = _active.value;
+  if (running != null && running.chatId == chatId) {
+    _openScreen();
+    return;
+  }
+  if (running != null || _starting) {
     _say('You are already in a call');
     return;
   }
-  _busy = true;
+  _starting = true;
   try {
+    await _closing;
     final ref = _callDoc(chatId);
     final agoraUid = Random().nextInt(0x7ffffffe) + 1;
     final mine = {
@@ -223,6 +299,8 @@ Future<void> startCall(String chatId, String title, bool video) async {
       _say('Allow microphone and camera to make calls');
       return;
     }
+    // Without this the call still works, only the notification is hidden
+    await Permission.notification.request();
 
     var channel = '';
     var isVideo = video;
@@ -254,22 +332,31 @@ Future<void> startCall(String chatId, String title, bool video) async {
 
     if (created) _announce(chatId, isVideo);
 
-    await navigatorKey.currentState?.push(
-      MaterialPageRoute(
-        builder: (_) => CallScreen(
-          chatId: chatId,
-          title: title,
-          channel: channel,
-          video: isVideo,
-          agoraUid: agoraUid,
-        ),
-      ),
+    final session = _CallSession(
+      chatId: chatId,
+      title: title,
+      channel: channel,
+      video: isVideo,
+      agoraUid: agoraUid,
     );
+    _active.value = session;
+    session.start();
+    _openScreen();
   } catch (e) {
     _say('Could not start the call: $e');
   } finally {
-    _busy = false;
+    _starting = false;
   }
+}
+
+void _openScreen() {
+  final call = _active.value;
+  final navigator = navigatorKey.currentState;
+  if (call == null || navigator == null || _screenOpen) return;
+  _screenOpen = true;
+  navigator
+      .push(MaterialPageRoute(builder: (_) => _CallScreen(call)))
+      .whenComplete(() => _screenOpen = false);
 }
 
 // A chat message tells everyone, with the usual push notification
@@ -404,50 +491,232 @@ class _CallButtonsState extends State<CallButtons> {
   }
 }
 
-// ================= CALL SCREEN =================
+// ================= JOIN BAR =================
 
-class CallScreen extends StatefulWidget {
+/// Shown at the top of a chat while its call is running.
+class CallBanner extends StatefulWidget {
+  final String chatId;
+  final String title;
+
+  const CallBanner(this.chatId, this.title, {super.key});
+
+  @override
+  State<CallBanner> createState() => _CallBannerState();
+}
+
+class _CallBannerState extends State<CallBanner> {
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_calls, _active]),
+      builder: (context, _) {
+        final data = _calls.value[widget.chatId];
+        if (data == null || !_isLive(data)) return const SizedBox.shrink();
+        return _JoinBar(widget.chatId, widget.title, data);
+      },
+    );
+  }
+}
+
+/// Running private calls, shown at the top of the Inbox.
+class InboxCalls extends StatefulWidget {
+  const InboxCalls({super.key});
+
+  @override
+  State<InboxCalls> createState() => _InboxCallsState();
+}
+
+class _InboxCallsState extends State<InboxCalls> {
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_calls, _active]),
+      builder: (context, _) {
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final e in _calls.value.entries)
+            if (_isDirect(e.key) && _isLive(e.value))
+              _JoinBar(
+                e.key,
+                (e.value['by'] == _me ? e.value['title'] : e.value['byName'])
+                        ?.toString() ??
+                    'Player',
+                e.value,
+                showName: true,
+                key: ValueKey(e.key),
+              ),
+        ]);
+      },
+    );
+  }
+}
+
+class _JoinBar extends StatelessWidget {
+  final String chatId;
+  final String title;
+  final Map<String, dynamic> data;
+  final bool showName;
+
+  const _JoinBar(this.chatId, this.title, this.data,
+      {this.showName = false, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final video = data['video'] == true;
+    final mine = _active.value?.chatId == chatId;
+    final kind = video ? 'Video call' : 'Voice call';
+    final count = (data['members'] as Map?)?.length ?? 0;
+    final started = data['startedAt'];
+    final time = started is Timestamp
+        ? TimeOfDay.fromDateTime(started.toDate()).format(context)
+        : '';
+    void open() => startCall(chatId, title, video);
+
+    return Material(
+      color: const Color(0xFF0B2A1C),
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+          child: Row(children: [
+            Icon(video ? Icons.videocam : Icons.call,
+                color: Colors.greenAccent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(showName ? title : kind,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(
+                        [
+                          if (showName) kind,
+                          if (time.isNotEmpty) time,
+                          '$count in call',
+                        ].join('  •  '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, color: Colors.white60)),
+                  ]),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: open,
+              child: Text(mine ? 'Return' : 'Join'),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ================= THE CALL ITSELF =================
+
+// The notification needs this small task to report its buttons
+@pragma('vm:entry-point')
+void callServiceMain() {
+  FlutterForegroundTask.setTaskHandler(_CallTask());
+}
+
+class _CallTask extends TaskHandler {
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
+
+  @override
+  void onRepeatEvent(DateTime timestamp) {}
+
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
+
+  @override
+  void onNotificationButtonPressed(String id) {
+    FlutterForegroundTask.sendDataToMain(id);
+  }
+
+  @override
+  void onNotificationPressed() {
+    FlutterForegroundTask.sendDataToMain('open');
+  }
+}
+
+class _CallSession extends ChangeNotifier {
   final String chatId;
   final String title;
   final String channel;
   final bool video;
   final int agoraUid;
 
-  const CallScreen({
+  _CallSession({
     required this.chatId,
     required this.title,
     required this.channel,
     required this.video,
     required this.agoraUid,
-    super.key,
   });
 
-  @override
-  State<CallScreen> createState() => _CallScreenState();
-}
-
-class _CallScreenState extends State<CallScreen> {
+  final String me = _me;
   final RtcEngine engine = createAgoraRtcEngine();
-  final Map<int, VideoViewController?> remotes = {};
-  VideoViewController? local;
+  final Set<int> remotes = {};
+  Map<int, ({String uid, String name})> people = {};
 
-  Map<int, String> names = {};
   StreamSubscription<dynamic>? sub;
   Timer? heartbeat;
   Timer? noAnswer;
-  late final Future<void> joining;
+  Future<void>? joining;
+  Future<void>? ending;
 
-  String status = 'Connecting...';
+  bool initialized = false;
+  bool previewing = false;
   bool muted = false;
   bool cameraOff = false;
-  late bool speaker = widget.video;
+  late bool speaker = video;
+  String status = 'Connecting...';
+  DateTime? connectedAt;
 
-  @override
-  void initState() {
-    super.initState();
-    final ref = _callDoc(widget.chatId);
-    final me = _me;
+  bool get ended => ending != null;
 
+  void start() {
+    final ref = _callDoc(chatId);
     heartbeat = Timer.periodic(const Duration(seconds: 20), (_) {
       ref.update({'members.$me.at': FieldValue.serverTimestamp()}).catchError(
           (_) {});
@@ -455,22 +724,24 @@ class _CallScreenState extends State<CallScreen> {
 
     sub = ref.snapshots().listen((s) {
       final members = s.data()?['members'];
-      if (members is! Map || !mounted) return;
-      setState(() {
-        names = {
-          for (final m in members.values)
-            if (m is Map && m['agora'] is int)
-              m['agora'] as int: (m['name'] ?? 'Player').toString(),
-        };
+      if (members is! Map) return;
+      final found = <int, ({String uid, String name})>{};
+      members.forEach((uid, m) {
+        if (m is Map && m['agora'] is int) {
+          found[m['agora'] as int] =
+              (uid: '$uid', name: (m['name'] ?? 'Player').toString());
+        }
       });
+      people = found;
+      update();
     }, onError: (_) {});
 
     // A private call ends if nobody answers
-    if (_isDirect(widget.chatId)) {
+    if (_isDirect(chatId)) {
       noAnswer = Timer(const Duration(seconds: 45), () {
         if (remotes.isEmpty) {
           _say('No answer');
-          hangUp();
+          end();
         }
       });
     }
@@ -478,8 +749,43 @@ class _CallScreenState extends State<CallScreen> {
     joining = join();
   }
 
+  void update() {
+    if (!ended) notifyListeners();
+  }
+
   void show(String text) {
-    if (mounted) setState(() => status = text);
+    status = text;
+    update();
+  }
+
+  List<NotificationButton> get buttons => [
+        NotificationButton(id: 'mute', text: muted ? 'Unmute' : 'Mute'),
+        const NotificationButton(id: 'end', text: 'Disconnect'),
+      ];
+
+  String get noticeText =>
+      '${video ? 'Video' : 'Voice'} call${muted ? '  •  Muted' : ''}';
+
+  // Keeps the microphone working while another app is open
+  Future<void> showNotice() async {
+    try {
+      final result = await FlutterForegroundTask.startService(
+        serviceId: 700,
+        serviceTypes: [
+          ForegroundServiceTypes.microphone,
+          if (video) ForegroundServiceTypes.camera,
+        ],
+        notificationTitle: title,
+        notificationText: noticeText,
+        notificationButtons: buttons,
+        callback: callServiceMain,
+      );
+      if (result is ServiceRequestFailure) {
+        debugPrint('call notification failed: ${result.error}');
+      }
+    } catch (e) {
+      debugPrint('call notification failed: $e');
+    }
   }
 
   Future<({String appId, String token})> fetchKey() async {
@@ -490,7 +796,7 @@ class _CallScreenState extends State<CallScreen> {
               'Authorization': 'Bearer $idToken',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({'chatId': widget.chatId}))
+            body: jsonEncode({'chatId': chatId}))
         .timeout(const Duration(seconds: 15));
     Object? data;
     try {
@@ -505,32 +811,27 @@ class _CallScreenState extends State<CallScreen> {
 
   Future<void> join() async {
     try {
+      await showNotice();
       final key = await fetchKey();
-      if (!mounted) return;
+      if (ended) return;
       await engine.initialize(RtcEngineContext(
         appId: key.appId,
         channelProfile: ChannelProfileType.channelProfileCommunication,
       ));
+      initialized = true;
 
       engine.registerEventHandler(RtcEngineEventHandler(
         onJoinChannelSuccess: (connection, elapsed) => show(''),
         onUserJoined: (connection, uid, elapsed) {
-          if (!mounted) return;
           noAnswer?.cancel();
-          setState(() {
-            remotes[uid] = widget.video
-                ? VideoViewController.remote(
-                    rtcEngine: engine,
-                    canvas: VideoCanvas(uid: uid),
-                    connection: RtcConnection(channelId: widget.channel),
-                  )
-                : null;
-          });
+          connectedAt ??= DateTime.now();
+          remotes.add(uid);
+          update();
         },
         onUserOffline: (connection, uid, reason) {
-          if (!mounted) return;
-          setState(() => remotes.remove(uid));
-          if (remotes.isEmpty && _isDirect(widget.chatId)) hangUp();
+          remotes.remove(uid);
+          update();
+          if (remotes.isEmpty && _isDirect(chatId)) end();
         },
         onConnectionStateChanged: (connection, state, reason) {
           if (state == ConnectionStateType.connectionStateFailed) {
@@ -541,66 +842,164 @@ class _CallScreenState extends State<CallScreen> {
       ));
 
       await engine.enableAudio();
-      await engine.setDefaultAudioRouteToSpeakerphone(widget.video);
-      if (widget.video) {
+      await engine.setDefaultAudioRouteToSpeakerphone(speaker);
+      if (video) {
         await engine.enableVideo();
         await engine.startPreview();
-        local = VideoViewController(
-          rtcEngine: engine,
-          canvas: const VideoCanvas(uid: 0),
-        );
-        if (mounted) setState(() {});
+        previewing = true;
+        update();
       }
-      if (!mounted) return;
+      if (ended) return;
 
       await engine.joinChannel(
         token: key.token,
-        channelId: widget.channel,
-        uid: widget.agoraUid,
+        channelId: channel,
+        uid: agoraUid,
         options: ChannelMediaOptions(
           clientRoleType: ClientRoleType.clientRoleBroadcaster,
           publishMicrophoneTrack: true,
-          publishCameraTrack: widget.video,
+          publishCameraTrack: video,
           autoSubscribeAudio: true,
-          autoSubscribeVideo: widget.video,
+          autoSubscribeVideo: video,
         ),
       );
+      // Mute may have been pressed while connecting
+      if (muted) await engine.muteLocalAudioStream(true);
     } catch (e) {
       show('Could not connect: $e');
     }
   }
 
-  void hangUp() {
-    if (!mounted) return;
+  void toggleMute() {
+    muted = !muted;
+    if (initialized) engine.muteLocalAudioStream(muted);
+    FlutterForegroundTask.updateService(
+      notificationText: noticeText,
+      notificationButtons: buttons,
+    );
+    update();
+  }
+
+  void toggleSpeaker() {
+    if (!initialized) return;
+    speaker = !speaker;
+    engine.setEnableSpeakerphone(speaker);
+    update();
+  }
+
+  void toggleCamera() {
+    if (!initialized) return;
+    cameraOff = !cameraOff;
+    engine.muteLocalVideoStream(cameraOff);
+    update();
+  }
+
+  Future<void> end() {
+    if (ending != null) return ending!;
+    final done = Completer<void>();
+    ending = _closing = done.future;
+    _shutDown().whenComplete(done.complete);
+    return done.future;
+  }
+
+  Future<void> _shutDown() async {
+    heartbeat?.cancel();
+    noAnswer?.cancel();
+    sub?.cancel();
+    if (_active.value == this) _active.value = null;
+    _callDoc(chatId)
+        .update({'members.$me': FieldValue.delete()}).catchError((_) {});
+    try {
+      await joining;
+      if (initialized) {
+        await engine.leaveChannel();
+        await engine.release();
+      }
+    } catch (e) {
+      debugPrint('leave failed: $e');
+    }
+    await FlutterForegroundTask.stopService();
+  }
+}
+
+// ================= CALL SCREEN =================
+
+class _CallScreen extends StatefulWidget {
+  final _CallSession call;
+
+  const _CallScreen(this.call);
+
+  @override
+  State<_CallScreen> createState() => _CallScreenState();
+}
+
+class _CallScreenState extends State<_CallScreen> {
+  _CallSession get call => widget.call;
+
+  // Made for this screen, and made again when the screen is reopened
+  VideoViewController? local;
+  final Map<int, VideoViewController> remotes = {};
+  Timer? clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _active.addListener(closeWhenOver);
+    clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => closeWhenOver());
+  }
+
+  void closeWhenOver() {
+    if (!mounted || _active.value == call) return;
     final route = ModalRoute.of(context);
     if (route != null && route.isActive) {
       Navigator.of(context).removeRoute(route);
     }
   }
 
-  // Runs after joining has finished, also if the user left early
-  Future<void> leave() async {
-    try {
-      await joining;
-      await engine.leaveChannel();
-      await engine.release();
-    } catch (e) {
-      debugPrint('leave failed: $e');
-    }
-  }
-
   @override
   void dispose() {
-    heartbeat?.cancel();
-    noAnswer?.cancel();
-    sub?.cancel();
-    _callDoc(widget.chatId)
-        .update({'members.$_me': FieldValue.delete()}).catchError((_) {});
-    leave();
+    _active.removeListener(closeWhenOver);
+    clock?.cancel();
     super.dispose();
   }
 
-  Widget tile(String name, VideoViewController? view) {
+  String get info {
+    if (call.status.isNotEmpty) return call.status;
+    if (call.remotes.isEmpty) {
+      return _isDirect(call.chatId) ? 'Calling...' : 'Waiting for others...';
+    }
+    final d = DateTime.now().difference(call.connectedAt ?? DateTime.now());
+    String two(int n) => n.toString().padLeft(2, '0');
+    final time = '${two(d.inMinutes)}:${two(d.inSeconds % 60)}';
+    return call.remotes.length > 1
+        ? '$time  •  ${call.remotes.length + 1} in call'
+        : time;
+  }
+
+  VideoViewController remoteView(int uid) => remotes.putIfAbsent(
+        uid,
+        () => VideoViewController.remote(
+          rtcEngine: call.engine,
+          canvas: VideoCanvas(uid: uid),
+          connection: RtcConnection(channelId: call.channel),
+        ),
+      );
+
+  VideoViewController? get localView {
+    if (!call.previewing || call.cameraOff) {
+      local = null;
+      return null;
+    }
+    return local ??= VideoViewController(
+      rtcEngine: call.engine,
+      canvas: const VideoCanvas(uid: 0),
+    );
+  }
+
+  Widget tile(String uid, String name, VideoViewController? view) {
     return Container(
       // Keeps each video with its own person when somebody leaves
       key: ObjectKey(view ?? name),
@@ -608,21 +1007,12 @@ class _CallScreenState extends State<CallScreen> {
       decoration: BoxDecoration(
         color: _card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _blue.withOpacity(0.3), width: 1.2),
       ),
       child: Stack(fit: StackFit.expand, children: [
         if (view != null)
           AgoraVideoView(controller: view)
         else
-          Center(
-            child: CircleAvatar(
-              radius: 34,
-              backgroundColor: const Color(0xFF0F1E36),
-              child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
-                  style: const TextStyle(
-                      fontSize: 26, fontWeight: FontWeight.bold)),
-            ),
-          ),
+          Center(child: _Face(uid, name, 34)),
         Positioned(
           left: 10,
           bottom: 8,
@@ -635,81 +1025,252 @@ class _CallScreenState extends State<CallScreen> {
     );
   }
 
-  Widget round(IconData icon, VoidCallback onTap, {Color color = _card}) {
-    return IconButton.filled(
-      style: IconButton.styleFrom(
-        backgroundColor: color,
-        foregroundColor: Colors.white,
-        fixedSize: const Size(56, 56),
-      ),
-      icon: Icon(icon),
-      onPressed: onTap,
+  // Everyone who is in the call, apart from me
+  List<({int agora, String uid, String name})> get others => [
+        for (final a in call.remotes)
+          (
+            agora: a,
+            uid: call.people[a]?.uid ?? '',
+            name: call.people[a]?.name ?? 'Player',
+          ),
+      ];
+
+  // One person, or nobody yet: a big picture in the middle
+  Widget alone() {
+    final direct = _isDirect(call.chatId);
+    var uid = '';
+    var name = call.title;
+    if (others.isNotEmpty) {
+      uid = others.first.uid;
+      name = others.first.name;
+    } else if (direct) {
+      uid = call.chatId.split('_').firstWhere((x) => x != call.me,
+          orElse: () => '');
+    }
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _Face(uid, name, 70),
+        const SizedBox(height: 18),
+        Text(name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(info, style: const TextStyle(color: Colors.white60)),
+      ]),
+    );
+  }
+
+  Widget stage() {
+    final people = others;
+    remotes.removeWhere((uid, _) => !call.remotes.contains(uid));
+
+    if (!call.video) {
+      if (people.length < 2) return alone();
+    } else if (_isDirect(call.chatId)) {
+      // Like Messenger: the other person fills the screen, I am in a corner
+      final mine = localView;
+      return Stack(fit: StackFit.expand, children: [
+        if (people.isEmpty)
+          mine != null ? AgoraVideoView(controller: mine) : alone()
+        else
+          AgoraVideoView(
+              key: ValueKey(people.first.agora),
+              controller: remoteView(people.first.agora)),
+        if (people.isNotEmpty && mine != null)
+          Positioned(
+            right: 12,
+            top: 12,
+            width: 110,
+            height: 160,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AgoraVideoView(controller: mine),
+            ),
+          ),
+      ]);
+    }
+
+    final tiles = [
+      tile(call.me, 'You', call.video ? localView : null),
+      for (final p in people)
+        tile(p.uid, p.name, call.video ? remoteView(p.agora) : null),
+    ];
+    return GridView.count(
+      padding: const EdgeInsets.all(12),
+      crossAxisCount: tiles.length > 2 ? 2 : 1,
+      childAspectRatio: tiles.length == 2 ? 1.1 : 0.8,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      children: tiles,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final tiles = [
-      tile('You', cameraOff ? null : local),
-      for (final e in remotes.entries) tile(names[e.key] ?? 'Player', e.value),
-    ];
-    final info = status.isNotEmpty
-        ? status
-        : remotes.isEmpty
-            ? 'Waiting for others...'
-            : '${remotes.length + 1} in call';
-
-    return Scaffold(
-      backgroundColor: _bg,
-      appBar: AppBar(
+    return AnimatedBuilder(
+      animation: call,
+      builder: (context, _) => Scaffold(
         backgroundColor: _bg,
-        automaticallyImplyLeading: false,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.title,
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          Text(info,
-              style: const TextStyle(fontSize: 12, color: Colors.white54)),
-        ]),
-      ),
-      body: SafeArea(
-        child: Column(children: [
-          Expanded(
-            child: GridView.count(
-              padding: const EdgeInsets.all(12),
-              crossAxisCount: tiles.length > 2 ? 2 : 1,
-              childAspectRatio: tiles.length == 2 ? 1.1 : 0.8,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              children: tiles,
-            ),
+        appBar: AppBar(
+          backgroundColor: _bg,
+          // Goes back to the app, the call keeps running
+          leading: IconButton(
+            tooltip: 'Minimize',
+            icon: const Icon(Icons.keyboard_arrow_down, size: 32),
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                round(muted ? Icons.mic_off : Icons.mic, () {
-                  setState(() => muted = !muted);
-                  engine.muteLocalAudioStream(muted);
-                }),
-                round(speaker ? Icons.volume_up : Icons.hearing, () {
-                  setState(() => speaker = !speaker);
-                  engine.setEnableSpeakerphone(speaker);
-                }),
-                if (widget.video) ...[
-                  round(cameraOff ? Icons.videocam_off : Icons.videocam, () {
-                    setState(() => cameraOff = !cameraOff);
-                    engine.muteLocalVideoStream(cameraOff);
-                  }),
-                  round(Icons.cameraswitch, () => engine.switchCamera()),
+          title:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(call.title,
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(info,
+                style: const TextStyle(fontSize: 12, color: Colors.white54)),
+          ]),
+        ),
+        body: SafeArea(
+          child: Column(children: [
+            Expanded(child: stage()),
+            Container(
+              margin: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                color: _card,
+                borderRadius: BorderRadius.circular(32),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _Round(call.muted ? Icons.mic_off : Icons.mic, 'Mute',
+                      call.muted ? _blue : _button, call.toggleMute),
+                  _Round(
+                      call.speaker ? Icons.volume_up : Icons.hearing,
+                      'Speaker',
+                      call.speaker ? _blue : _button,
+                      call.toggleSpeaker),
+                  if (call.video) ...[
+                    _Round(
+                        call.cameraOff ? Icons.videocam_off : Icons.videocam,
+                        'Camera',
+                        call.cameraOff ? _blue : _button,
+                        call.toggleCamera),
+                    _Round(Icons.cameraswitch, 'Flip', _button, () {
+                      if (call.initialized) call.engine.switchCamera();
+                    }),
+                  ],
+                  _Round(Icons.call_end, 'End', Colors.redAccent, call.end),
                 ],
-                round(Icons.call_end, hangUp, color: Colors.redAccent),
-              ],
+              ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       ),
+    );
+  }
+}
+
+const _button = Color(0xFF1A2740);
+
+class _Round extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final double size;
+
+  const _Round(this.icon, this.label, this.color, this.onTap,
+      {this.size = 54});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      IconButton.filled(
+        style: IconButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: Colors.white,
+          fixedSize: Size(size, size),
+        ),
+        tooltip: label,
+        icon: Icon(icon),
+        onPressed: onTap,
+      ),
+      const SizedBox(height: 4),
+      Text(label,
+          style: const TextStyle(fontSize: 11, color: Colors.white60)),
+    ]);
+  }
+}
+
+// The round profile picture of a player
+class _Face extends StatefulWidget {
+  final String uid;
+  final String name;
+  final double radius;
+
+  const _Face(this.uid, this.name, this.radius);
+
+  @override
+  State<_Face> createState() => _FaceState();
+}
+
+class _FaceState extends State<_Face> {
+  String photo = '';
+  MemoryImage? image;
+  StreamSubscription<dynamic>? sub;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  void load() {
+    sub?.cancel();
+    photo = '';
+    image = null;
+    if (widget.uid.isEmpty) return;
+    sub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(widget.uid)
+        .snapshots()
+        .listen((s) {
+      final next = (s.data()?['photo'] ?? '').toString();
+      if (next == photo || !mounted) return;
+      setState(() {
+        photo = next;
+        try {
+          image = next.isEmpty ? null : MemoryImage(base64Decode(next));
+        } catch (_) {
+          image = null;
+        }
+      });
+    }, onError: (_) {});
+  }
+
+  @override
+  void didUpdateWidget(_Face old) {
+    super.didUpdateWidget(old);
+    if (old.uid != widget.uid) load();
+  }
+
+  @override
+  void dispose() {
+    sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.name;
+    return CircleAvatar(
+      radius: widget.radius,
+      backgroundColor: const Color(0xFF0F1E36),
+      backgroundImage: image,
+      child: image == null
+          ? Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+              style: TextStyle(
+                  fontSize: widget.radius * 0.75, fontWeight: FontWeight.bold))
+          : null,
     );
   }
 }
