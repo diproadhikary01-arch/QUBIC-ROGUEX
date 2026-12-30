@@ -372,6 +372,7 @@ class _InboxCard extends StatelessWidget {
             child: Stack(clipBehavior: Clip.none, children: [
               avatar(user, name),
               Positioned(left: -7, top: -9, child: AvatarBadge(uid)),
+              Positioned(right: -1, bottom: -1, child: _OnlineDot(user)),
             ]),
           ),
           const SizedBox(width: 14),
@@ -406,21 +407,69 @@ class _InboxCard extends StatelessWidget {
                       ? ['${user['role'] ?? ''}'.trim(), lastSeenText(user)]
                           .where((x) => x.isNotEmpty)
                           .join('  •  ')
-                      : '${_preview(docs.first.data())}  ·  '
-                          '${_ago(docs.first.data()['time'])}';
-                  return Text(text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: fresh ? Colors.white : Colors.white54,
-                          fontWeight:
-                              fresh ? FontWeight.w700 : FontWeight.w400));
+                      : _preview(docs.first.data());
+                  final style = TextStyle(
+                      color: fresh ? Colors.white : Colors.white54,
+                      fontWeight: fresh ? FontWeight.w700 : FontWeight.w400);
+                  // A long message is cut short, the time always stays
+                  return Row(children: [
+                    Flexible(
+                      child: Text(text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style),
+                    ),
+                    if (docs.isNotEmpty)
+                      Text('  ·  ${_ago(docs.first.data()['time'])}',
+                          style: style),
+                  ]);
                 },
               ),
             ]),
           ),
           UnreadCount(unread),
         ]),
+      ),
+    );
+  }
+}
+
+// Green dot on the picture of a player who is using the app now
+class _OnlineDot extends StatefulWidget {
+  final Map<String, dynamic> user;
+
+  const _OnlineDot(this.user);
+
+  @override
+  State<_OnlineDot> createState() => _OnlineDotState();
+}
+
+class _OnlineDotState extends State<_OnlineDot> {
+  late final Timer timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Nothing changes in the database when somebody leaves, so check again
+    timer = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isOnline(widget.user)) return const SizedBox.shrink();
+    return Container(
+      width: 16,
+      height: 16,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFF31D158),
+        border: Border.all(color: kCard, width: 2.5),
       ),
     );
   }
