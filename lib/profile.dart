@@ -22,8 +22,7 @@ Widget _glow(Widget child,
     decoration: BoxDecoration(
       color: const Color(0xFF070D18),
       borderRadius: BorderRadius.circular(26),
-      border: Border.all(color: color, width: 1.4),
-      boxShadow: [BoxShadow(color: color.withOpacity(0.35), blurRadius: 14)],
+      border: Border.all(color: color.withOpacity(0.3), width: 1.2),
     ),
     child: child,
   );
@@ -130,10 +129,6 @@ class Profile extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: Colors.black,
                       border: Border.all(color: _blue, width: 4),
-                      boxShadow: [
-                        BoxShadow(
-                            color: _blue.withOpacity(0.6), blurRadius: 24)
-                      ],
                     ),
                     child: ClipOval(
                       child: photo.isEmpty
@@ -190,7 +185,7 @@ class Profile extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: _blue, width: 1.4),
+                    border: Border.all(color: _blue.withOpacity(0.3), width: 1.2),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text('UID : $code',
