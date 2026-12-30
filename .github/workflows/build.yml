@@ -121,6 +121,44 @@ jobs:
         run: |
           printf '%s\n' '-keep class io.agora.** { *; }' '-dontwarn io.agora.**' '-keep class com.pravera.** { *; }' >> android/app/proguard-rules.pro
 
+      # Make the APK much smaller, for old and low storage phones
+      - name: Shrink the APK
+        run: |
+          python3 - <<'EOF'
+          import os
+
+          # No x86 (only emulators use it) and no call effects the app never uses
+          drop = ['**/x86/**', '**/x86_64/**'] + ['**/libagora_%s.so' % n for n in (
+              'audio_beauty_extension',
+              'clear_vision_extension',
+              'content_inspect_extensio*',
+              'segmentation_extension',
+              'face_detection_extension',
+              'face_capture_extension',
+              'spatial_audio_extension',
+              'screen_capture_extension',
+              'video_quality_analyzer_extension',
+              'video_av1_encoder_extension',
+              'video_av1_decoder_extension',
+              'lip_sync_extension',
+          )]
+
+          kts = 'android/app/build.gradle.kts'
+          path = kts if os.path.exists(kts) else 'android/app/build.gradle'
+          names = ', '.join(('"%s"' if path == kts else "'%s'") % d for d in drop)
+          added = ('listOf(%s)' if path == kts else '[%s]') % names
+          # useLegacyPackaging compresses the libraries, so the download is smaller
+          open(path, 'a').write(
+              '\nandroid {\n'
+              '    packaging {\n'
+              '        jniLibs {\n'
+              '            useLegacyPackaging = true\n'
+              '            excludes += ' + added + '\n'
+              '        }\n'
+              '    }\n'
+              '}\n')
+          EOF
+
       # Generate app icon
       - name: Generate app icon
         run: |
@@ -221,7 +259,7 @@ jobs:
       - name: Build APK (retry if network fails)
         run: |
           for i in 1 2 3; do
-            flutter build apk --release --build-number=${{ github.run_number }} && exit 0
+            flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} && exit 0
 
             echo "Build failed, retrying in 60 seconds..."
             sleep 60
@@ -245,6 +283,14 @@ jobs:
         run: |
           D=build/app/outputs/flutter-apk
           cp $D/app-release.apk $D/QUBIC-ROGUEX.apk
+
+          # Shows the size and the biggest files on the build page
+          {
+            echo "### APK size: $(du -h $D/QUBIC-ROGUEX.apk | cut -f1)"
+            echo '```'
+            unzip -lv $D/QUBIC-ROGUEX.apk | awk 'NF>=8 && $3 ~ /^[0-9]+$/ {print $3, $8}' | sort -rn | head -25
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # Upload APK artifact
       - uses: actions/upload-artifact@v4
