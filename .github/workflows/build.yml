@@ -103,6 +103,11 @@ jobs:
             fi
           fi
 
+      # Keep the call library in the release build
+      - name: Keep call library
+        run: |
+          printf '%s\n' '-keep class io.agora.** { *; }' '-dontwarn io.agora.**' >> android/app/proguard-rules.pro
+
       # Generate app icon
       - name: Generate app icon
         run: |
@@ -222,7 +227,7 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Friendly file name. app-release.apk stays for the in-app updater
+      # Friendly file name
       - name: Rename APK
         run: |
           D=build/app/outputs/flutter-apk
@@ -241,9 +246,7 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: QUBIC ROGUEX build ${{ github.run_number }}
           body: A new version of QUBIC ROGUEX is available.
-          files: |
-            build/app/outputs/flutter-apk/QUBIC-ROGUEX.apk
-            build/app/outputs/flutter-apk/app-release.apk
+          files: build/app/outputs/flutter-apk/QUBIC-ROGUEX.apk
 
       # Tell everyone about the update (only when asked)
       - name: Send update notification
