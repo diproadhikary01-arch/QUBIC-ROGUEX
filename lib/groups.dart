@@ -161,16 +161,9 @@ class PrivateTab extends StatelessWidget {
           height: 172,
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0B2A52), Color(0xFF07101F)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: kBlue, width: 1.4),
-            boxShadow: [
-              BoxShadow(color: kBlue.withOpacity(0.35), blurRadius: 14),
-            ],
+            color: kCard,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: kBlue.withOpacity(0.3), width: 1.2),
           ),
           child: Column(children: [
             Container(
@@ -202,7 +195,7 @@ class PrivateTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: const Color(0xFF0A1830),
-                  border: Border.all(color: kBlue),
+                  border: Border.all(color: kBlue.withOpacity(0.3)),
                 ),
                 child: const Icon(Icons.chevron_right, color: kBlue, size: 20),
               ),
@@ -313,22 +306,13 @@ class PrivateTab extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF0B2244), Color(0xFF07101F)],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                          borderRadius: BorderRadius.circular(24),
+                          color: kCard,
+                          borderRadius: BorderRadius.circular(22),
                           border: Border.all(
-                              color: isMember ? kBlue : Colors.white24,
-                              width: 1.3),
-                          boxShadow: isMember
-                              ? [
-                                  BoxShadow(
-                                      color: kBlue.withOpacity(0.3),
-                                      blurRadius: 12)
-                                ]
-                              : null,
+                              color: isMember
+                                  ? kBlue.withOpacity(0.3)
+                                  : Colors.white24,
+                              width: 1.2),
                         ),
                         child: Row(children: [
                           Container(
