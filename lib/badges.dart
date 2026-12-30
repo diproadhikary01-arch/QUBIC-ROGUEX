@@ -575,7 +575,8 @@ class ProfileBadges extends StatelessWidget {
 class AvatarBadge extends StatelessWidget {
   final String uid;
   final double size;
-  const AvatarBadge(this.uid, {this.size = 28, super.key});
+  final double gap; // space after the badge, only when there is one
+  const AvatarBadge(this.uid, {this.size = 28, this.gap = 0, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -585,7 +586,10 @@ class AvatarBadge extends StatelessWidget {
         final list = _badgesOf(s.data?.data());
         for (final key in _names.keys) {
           if (list.contains(key)) {
-            return Image(image: _images[key]!, width: size, height: size);
+            return Padding(
+              padding: EdgeInsets.only(right: gap),
+              child: Image(image: _images[key]!, width: size, height: size),
+            );
           }
         }
         return const SizedBox.shrink();
