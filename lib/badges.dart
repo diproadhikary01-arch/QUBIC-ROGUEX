@@ -574,7 +574,8 @@ class ProfileBadges extends StatelessWidget {
 /// One small badge for the top left corner of a picture in a list.
 class AvatarBadge extends StatelessWidget {
   final String uid;
-  const AvatarBadge(this.uid, {super.key});
+  final double size;
+  const AvatarBadge(this.uid, {this.size = 28, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -584,7 +585,7 @@ class AvatarBadge extends StatelessWidget {
         final list = _badgesOf(s.data?.data());
         for (final key in _names.keys) {
           if (list.contains(key)) {
-            return Image(image: _images[key]!, width: 28, height: 28);
+            return Image(image: _images[key]!, width: size, height: size);
           }
         }
         return const SizedBox.shrink();
@@ -634,10 +635,8 @@ class BadgePicker extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-                color: on ? _blue : Colors.white12, width: on ? 1.6 : 1),
-            boxShadow: on
-                ? [BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 12)]
-                : null,
+                color: on ? _blue.withOpacity(0.6) : Colors.white12,
+                width: 1.2),
           ),
           child: Stack(children: [
             Center(
@@ -684,10 +683,7 @@ class BadgePicker extends StatelessWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFF070D18),
                 borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: _blue, width: 1.4),
-                boxShadow: [
-                  BoxShadow(color: _blue.withOpacity(0.35), blurRadius: 14),
-                ],
+                border: Border.all(color: _blue.withOpacity(0.3), width: 1.2),
               ),
               child: Column(children: [
                 const Text('BADGES',
