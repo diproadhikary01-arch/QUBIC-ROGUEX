@@ -143,10 +143,11 @@ class _LoginScreenState extends State<LoginScreen> {
     String hint,
     IconData icon, {
     bool isPass = false,
+    double gap = 16,
     TextInputType? type,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: EdgeInsets.only(bottom: gap),
       decoration: BoxDecoration(
         color: const Color(0xFF0A1220),
         borderRadius: BorderRadius.circular(40),
@@ -275,22 +276,27 @@ class _LoginScreenState extends State<LoginScreen> {
 
               field(
                 pass,
-                'Password (min 6)',
+                'Password',
                 Icons.lock_outline,
                 isPass: true,
+                gap: 4,
               ),
-
-              const SizedBox(height: 8),
 
               if (!reg)
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: forgotPassword,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     child: const Text('Forgot password?',
                         style: TextStyle(color: blue)),
                   ),
                 ),
+
+              SizedBox(height: reg ? 20 : 8),
 
               GestureDetector(
                 onTap: busy ? null : go,
@@ -349,13 +355,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        'G',
-                        style: TextStyle(
-                          color: blue,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                        ),
+                      Image(
+                        image: AssetImage('assets/google.png'),
+                        width: 24,
+                        height: 24,
                       ),
                       SizedBox(width: 12),
                       Text(
