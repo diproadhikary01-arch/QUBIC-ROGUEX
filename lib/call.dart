@@ -4,11 +4,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
@@ -231,35 +233,38 @@ class _RingingState extends State<_Ringing> {
     final caller = _calls.value[widget.chatId]?['by']?.toString() ?? '';
     return Dialog.fullscreen(
       backgroundColor: _bg,
-      child: SafeArea(
-        child: Column(children: [
-          const Spacer(),
-          _Face(caller, widget.by, 64),
-          const SizedBox(height: 20),
-          Text(widget.by,
-              textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text(
-              [
-                widget.video ? 'Incoming video call' : 'Incoming voice call',
-                if (widget.title != widget.by) widget.title,
-              ].join('  •  '),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white60)),
-          const Spacer(flex: 2),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            _Round(Icons.call_end, 'Decline', Colors.redAccent,
-                () => Navigator.pop(context, false),
-                size: 68),
-            _Round(widget.video ? Icons.videocam : Icons.call, 'Join',
-                Colors.green, () => Navigator.pop(context, true),
-                size: 68),
+      child: Stack(fit: StackFit.expand, children: [
+        _Backdrop(caller),
+        SafeArea(
+          child: Column(children: [
+            const SizedBox(height: 28),
+            const _Brand(),
+            const Spacer(),
+            _Pulse(active: true, child: _Face(caller, widget.by, 68)),
+            Text(widget.by,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 30, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            _Pill(
+                widget.video ? Icons.videocam : Icons.call,
+                [
+                  widget.video ? 'Incoming video call' : 'Incoming voice call',
+                  if (widget.title != widget.by) widget.title,
+                ].join('  •  ')),
+            const Spacer(flex: 2),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              _Round(Icons.call_end, 'Decline', const Color(0xFFFF3B30),
+                  () => Navigator.pop(context, false),
+                  size: 72),
+              _Round(widget.video ? Icons.videocam : Icons.call, 'Accept',
+                  const Color(0xFF31D158), () => Navigator.pop(context, true),
+                  size: 72),
+            ]),
+            const SizedBox(height: 44),
           ]),
-          const SizedBox(height: 40),
-        ]),
-      ),
+        ),
+      ]),
     );
   }
 }
@@ -940,6 +945,7 @@ class _CallScreenState extends State<_CallScreen> {
   VideoViewController? local;
   final Map<int, VideoViewController> remotes = {};
   Timer? clock;
+  bool hidden = false; // controls hidden during a video call
 
   @override
   void initState() {
@@ -1005,21 +1011,23 @@ class _CallScreenState extends State<_CallScreen> {
       key: ObjectKey(view ?? name),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(20),
+        color: Colors.white.withOpacity(0.07),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withOpacity(0.12)),
       ),
       child: Stack(fit: StackFit.expand, children: [
         if (view != null)
           AgoraVideoView(controller: view)
         else
-          Center(child: _Face(uid, name, 34)),
+          Center(child: _Face(uid, name, 38)),
         Positioned(
           left: 10,
-          bottom: 8,
-          child: Text(name,
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  shadows: [Shadow(blurRadius: 6)])),
+          bottom: 10,
+          right: 10,
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: _Pill(null, name),
+          ),
         ),
       ]),
     );
@@ -1035,27 +1043,37 @@ class _CallScreenState extends State<_CallScreen> {
           ),
       ];
 
+  // Who the screen is about: the other person, or the group
+  ({String uid, String name}) get main {
+    final people = others;
+    if (people.isNotEmpty) {
+      return (uid: people.first.uid, name: people.first.name);
+    }
+    final uid = _isDirect(call.chatId)
+        ? call.chatId
+            .split('_')
+            .firstWhere((x) => x != call.me, orElse: () => '')
+        : '';
+    return (uid: uid, name: call.title);
+  }
+
   // One person, or nobody yet: a big picture in the middle
   Widget alone() {
-    final direct = _isDirect(call.chatId);
-    var uid = '';
-    var name = call.title;
-    if (others.isNotEmpty) {
-      uid = others.first.uid;
-      name = others.first.name;
-    } else if (direct) {
-      uid = call.chatId.split('_').firstWhere((x) => x != call.me,
-          orElse: () => '');
-    }
+    final who = main;
     return Center(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _Face(uid, name, 70),
-        const SizedBox(height: 18),
-        Text(name,
+        _Pulse(
+          // Rings move until somebody answers
+          active: call.remotes.isEmpty,
+          child: _Face(who.uid, who.name, 72),
+        ),
+        const SizedBox(height: 4),
+        Text(who.name,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        Text(info, style: const TextStyle(color: Colors.white60)),
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        _Pill(call.remotes.isEmpty ? null : Icons.graphic_eq, info),
+        const SizedBox(height: 70),
       ]),
     );
   }
@@ -1067,23 +1085,35 @@ class _CallScreenState extends State<_CallScreen> {
     if (!call.video) {
       if (people.length < 2) return alone();
     } else if (_isDirect(call.chatId)) {
-      // Like Messenger: the other person fills the screen, I am in a corner
+      // The other person fills the screen, I am in a corner
       final mine = localView;
       return Stack(fit: StackFit.expand, children: [
-        if (people.isEmpty)
-          mine != null ? AgoraVideoView(controller: mine) : alone()
-        else
+        if (people.isNotEmpty)
           AgoraVideoView(
               key: ValueKey(people.first.agora),
-              controller: remoteView(people.first.agora)),
+              controller: remoteView(people.first.agora))
+        else if (mine != null)
+          AgoraVideoView(controller: mine)
+        else
+          alone(),
         if (people.isNotEmpty && mine != null)
           Positioned(
-            right: 12,
-            top: 12,
-            width: 110,
-            height: 160,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+            right: 14,
+            top: MediaQuery.of(context).padding.top + 76,
+            width: 112,
+            height: 164,
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white30, width: 1.5),
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black54, blurRadius: 16)
+                ],
+              ),
               child: AgoraVideoView(controller: mine),
             ),
           ),
@@ -1095,13 +1125,91 @@ class _CallScreenState extends State<_CallScreen> {
       for (final p in people)
         tile(p.uid, p.name, call.video ? remoteView(p.agora) : null),
     ];
-    return GridView.count(
-      padding: const EdgeInsets.all(12),
-      crossAxisCount: tiles.length > 2 ? 2 : 1,
-      childAspectRatio: tiles.length == 2 ? 1.1 : 0.8,
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      children: tiles,
+    return SafeArea(
+      child: GridView.count(
+        // Room for the name on top and the buttons below
+        padding: const EdgeInsets.fromLTRB(12, 76, 12, 136),
+        crossAxisCount: tiles.length > 2 ? 2 : 1,
+        childAspectRatio: tiles.length == 2 ? 1.05 : 0.8,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        children: tiles,
+      ),
+    );
+  }
+
+  // Name, time and the minimize button
+  Widget topBar() {
+    final big = !call.video && call.remotes.length < 2;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      child: Row(children: [
+        _Glass(
+          radius: 24,
+          child: IconButton(
+            // Goes back to the app, the call keeps running
+            tooltip: 'Minimize',
+            icon: const Icon(Icons.keyboard_arrow_down, size: 28),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+        Expanded(
+          child: big
+              // The big picture already shows the name
+              ? const Center(child: _Brand())
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(call.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          shadows: [Shadow(blurRadius: 8)])),
+                  Text(info,
+                      style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white70,
+                          shadows: [Shadow(blurRadius: 8)])),
+                ]),
+        ),
+        // Keeps the middle in the middle
+        const SizedBox(width: 48),
+      ]),
+    );
+  }
+
+  Widget controls() {
+    const off = Color(0x26FFFFFF);
+    Widget toggle(IconData icon, String label, bool on, VoidCallback onTap) {
+      return _Round(icon, label, on ? Colors.white : off, onTap,
+          iconColor: on ? _bg : Colors.white);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+      child: _Glass(
+        radius: 36,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 16, 4, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              toggle(call.muted ? Icons.mic_off : Icons.mic, 'Mute',
+                  call.muted, call.toggleMute),
+              toggle(call.speaker ? Icons.volume_up : Icons.hearing,
+                  'Speaker', call.speaker, call.toggleSpeaker),
+              if (call.video) ...[
+                toggle(call.cameraOff ? Icons.videocam_off : Icons.videocam,
+                    'Camera', call.cameraOff, call.toggleCamera),
+                toggle(Icons.cameraswitch, 'Flip', false, () {
+                  if (call.initialized) call.engine.switchCamera();
+                }),
+              ],
+              _Round(Icons.call_end, 'End', const Color(0xFFFF3B30), call.end),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1109,67 +1217,43 @@ class _CallScreenState extends State<_CallScreen> {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: call,
-      builder: (context, _) => Scaffold(
-        backgroundColor: _bg,
-        appBar: AppBar(
-          backgroundColor: _bg,
-          // Goes back to the app, the call keeps running
-          leading: IconButton(
-            tooltip: 'Minimize',
-            icon: const Icon(Icons.keyboard_arrow_down, size: 32),
-            onPressed: () => Navigator.of(context).maybePop(),
+      builder: (context, _) {
+        // A tap on the video hides the buttons, another tap shows them
+        final canHide = call.video && call.remotes.isNotEmpty;
+        final visible = !hidden || !canHide;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: Scaffold(
+            backgroundColor: _bg,
+            body: Stack(fit: StackFit.expand, children: [
+              _Backdrop(main.uid),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap:
+                    canHide ? () => setState(() => hidden = !hidden) : null,
+                child: stage(),
+              ),
+              IgnorePointer(
+                ignoring: !visible,
+                child: AnimatedOpacity(
+                  opacity: visible ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: SafeArea(
+                    child: Column(children: [
+                      topBar(),
+                      const Spacer(),
+                      controls(),
+                    ]),
+                  ),
+                ),
+              ),
+            ]),
           ),
-          title:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(call.title,
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Text(info,
-                style: const TextStyle(fontSize: 12, color: Colors.white54)),
-          ]),
-        ),
-        body: SafeArea(
-          child: Column(children: [
-            Expanded(child: stage()),
-            Container(
-              margin: const EdgeInsets.all(12),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: _card,
-                borderRadius: BorderRadius.circular(32),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _Round(call.muted ? Icons.mic_off : Icons.mic, 'Mute',
-                      call.muted ? _blue : _button, call.toggleMute),
-                  _Round(
-                      call.speaker ? Icons.volume_up : Icons.hearing,
-                      'Speaker',
-                      call.speaker ? _blue : _button,
-                      call.toggleSpeaker),
-                  if (call.video) ...[
-                    _Round(
-                        call.cameraOff ? Icons.videocam_off : Icons.videocam,
-                        'Camera',
-                        call.cameraOff ? _blue : _button,
-                        call.toggleCamera),
-                    _Round(Icons.cameraswitch, 'Flip', _button, () {
-                      if (call.initialized) call.engine.switchCamera();
-                    }),
-                  ],
-                  _Round(Icons.call_end, 'End', Colors.redAccent, call.end),
-                ],
-              ),
-            ),
-          ]),
-        ),
-      ),
+        );
+      },
     );
   }
 }
-
-const _button = Color(0xFF1A2740);
 
 class _Round extends StatelessWidget {
   final IconData icon;
@@ -1177,9 +1261,10 @@ class _Round extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
   final double size;
+  final Color iconColor;
 
   const _Round(this.icon, this.label, this.color, this.onTap,
-      {this.size = 54});
+      {this.size = 56, this.iconColor = Colors.white});
 
   @override
   Widget build(BuildContext context) {
@@ -1187,33 +1272,192 @@ class _Round extends StatelessWidget {
       IconButton.filled(
         style: IconButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: Colors.white,
+          foregroundColor: iconColor,
           fixedSize: Size(size, size),
         ),
         tooltip: label,
+        iconSize: size * 0.45,
         icon: Icon(icon),
         onPressed: onTap,
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: 6),
       Text(label,
-          style: const TextStyle(fontSize: 11, color: Colors.white60)),
+          style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.white70)),
     ]);
   }
 }
 
-// The round profile picture of a player
-class _Face extends StatefulWidget {
-  final String uid;
-  final String name;
+// Frosted glass panel
+class _Glass extends StatelessWidget {
   final double radius;
+  final Widget child;
 
-  const _Face(this.uid, this.name, this.radius);
+  const _Glass({required this.radius, required this.child});
 
   @override
-  State<_Face> createState() => _FaceState();
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.09),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: Colors.white.withOpacity(0.12)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
-class _FaceState extends State<_Face> {
+// Small rounded label
+class _Pill extends StatelessWidget {
+  final IconData? icon;
+  final String text;
+
+  const _Pill(this.icon, this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.35),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[
+          Icon(icon, size: 15, color: Colors.greenAccent),
+          const SizedBox(width: 7),
+        ],
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Brand extends StatelessWidget {
+  const _Brand();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Text('QUBIC ROGUEX',
+        style: TextStyle(
+            fontSize: 12,
+            letterSpacing: 4,
+            fontWeight: FontWeight.w700,
+            color: Colors.white54));
+  }
+}
+
+// Rings that spread out from a picture while the phone is calling
+class _Pulse extends StatefulWidget {
+  final bool active;
+  final Widget child;
+
+  const _Pulse({required this.active, required this.child});
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController wave = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2400));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) wave.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_Pulse old) {
+    super.didUpdateWidget(old);
+    if (old.active == widget.active) return;
+    if (widget.active) {
+      wave.repeat();
+    } else {
+      wave.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    wave.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 250,
+      height: 230,
+      child: AnimatedBuilder(
+        animation: wave,
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+                colors: [Color(0xFF00A3FF), Color(0xFF0044DD)]),
+            boxShadow: [
+              BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 34)
+            ],
+          ),
+          child: widget.child,
+        ),
+        builder: (context, child) => Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            if (widget.active)
+              for (var i = 0; i < 3; i++)
+                Builder(builder: (context) {
+                  final t = (wave.value + i / 3) % 1.0;
+                  return Container(
+                    width: 150 + 100 * t,
+                    height: 150 + 100 * t,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: _blue.withOpacity(0.55 * (1 - t)),
+                          width: 1.5),
+                    ),
+                  );
+                }),
+            child!,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Loads the profile picture of a player
+class _Photo extends StatefulWidget {
+  final String uid;
+  final Widget Function(MemoryImage? image) builder;
+
+  const _Photo(this.uid, this.builder);
+
+  @override
+  State<_Photo> createState() => _PhotoState();
+}
+
+class _PhotoState extends State<_Photo> {
   String photo = '';
   MemoryImage? image;
   StreamSubscription<dynamic>? sub;
@@ -1248,7 +1492,7 @@ class _FaceState extends State<_Face> {
   }
 
   @override
-  void didUpdateWidget(_Face old) {
+  void didUpdateWidget(_Photo old) {
     super.didUpdateWidget(old);
     if (old.uid != widget.uid) load();
   }
@@ -1260,17 +1504,74 @@ class _FaceState extends State<_Face> {
   }
 
   @override
+  Widget build(BuildContext context) => widget.builder(image);
+}
+
+// The round profile picture of a player
+class _Face extends StatelessWidget {
+  final String uid;
+  final String name;
+  final double radius;
+
+  const _Face(this.uid, this.name, this.radius);
+
+  @override
   Widget build(BuildContext context) {
-    final name = widget.name;
-    return CircleAvatar(
-      radius: widget.radius,
-      backgroundColor: const Color(0xFF0F1E36),
-      backgroundImage: image,
-      child: image == null
-          ? Text(name.isEmpty ? '?' : name[0].toUpperCase(),
-              style: TextStyle(
-                  fontSize: widget.radius * 0.75, fontWeight: FontWeight.bold))
-          : null,
+    return _Photo(
+      uid,
+      (image) => CircleAvatar(
+        radius: radius,
+        backgroundColor: const Color(0xFF0F1E36),
+        backgroundImage: image,
+        child: image == null
+            ? Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                style: TextStyle(
+                    fontSize: radius * 0.75, fontWeight: FontWeight.bold))
+            : null,
+      ),
+    );
+  }
+}
+
+// The player's picture, blurred and darkened, behind the whole screen
+class _Backdrop extends StatelessWidget {
+  final String uid;
+
+  const _Backdrop(this.uid);
+
+  @override
+  Widget build(BuildContext context) {
+    return _Photo(
+      uid,
+      (image) => Stack(fit: StackFit.expand, children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF0B2450), _bg, Color(0xFF02040A)],
+            ),
+          ),
+        ),
+        if (image != null)
+          Opacity(
+            opacity: 0.45,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+              child: Image(
+                  image: image, fit: BoxFit.cover, gaplessPlayback: true),
+            ),
+          ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x66000000), Color(0x22000000), Color(0xB3000000)],
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }
