@@ -419,7 +419,6 @@ class _InboxCard extends StatelessWidget {
               ),
             ]),
           ),
-          CallButtons(chatId: id, title: name, menu: true),
           UnreadCount(unread),
         ]),
       ),
