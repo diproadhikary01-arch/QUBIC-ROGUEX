@@ -157,6 +157,6 @@ The planner's character and item pictures are stored inside `lib/element_images.
 
 **Q U B I C&nbsp;&nbsp;&nbsp;R O G U E X**
 
-*Built by the QUBIC ROGUEX squad.*
+*Built by the QUBIC ROGUEX .*
 
 </div>
