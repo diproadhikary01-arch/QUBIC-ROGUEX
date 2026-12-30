@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      notify:
+        description: 'Send update notification to everyone'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -231,3 +236,41 @@ jobs:
           name: QUBIC ROGUEX build ${{ github.run_number }}
           body: A new version of QUBIC ROGUEX is available.
           files: build/app/outputs/flutter-apk/app-release.apk
+
+      # Tell everyone about the update (only when asked)
+      - name: Send update notification
+        if: contains(github.event.head_commit.message, '[notify]') || inputs.notify
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          pip install google-auth requests --break-system-packages || pip install google-auth requests
+
+          python3 - <<'EOF'
+          import json, os, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+
+          info = json.loads(os.environ['FIREBASE_SERVICE_ACCOUNT'])
+          cred = service_account.Credentials.from_service_account_info(
+              info, scopes=['https://www.googleapis.com/auth/firebase.messaging'])
+          cred.refresh(Request())
+
+          res = requests.post(
+              'https://fcm.googleapis.com/v1/projects/%s/messages:send' % info['project_id'],
+              headers={'Authorization': 'Bearer ' + cred.token},
+              json={'message': {
+                  'topic': 'updates',
+                  'notification': {
+                      'title': 'QUBIC ROGUEX update',
+                      'body': 'A new version is available. Open the app to update.',
+                  },
+                  'android': {
+                      'priority': 'HIGH',
+                      'notification': {'channel_id': 'msgs_tung', 'sound': 'msg_sound'},
+                  },
+              }},
+              timeout=30,
+          )
+          print(res.status_code, res.text)
+          res.raise_for_status()
+          EOF
