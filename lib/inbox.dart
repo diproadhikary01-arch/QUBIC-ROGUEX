@@ -51,6 +51,7 @@ class _NewHomeState extends State<NewHome> {
   @override
   void dispose() {
     stopNotifications();
+    stopCalls();
     stopStaffListener();
     super.dispose();
   }
@@ -418,6 +419,7 @@ class _InboxCard extends StatelessWidget {
               ),
             ]),
           ),
+          CallButtons(chatId: id, title: name, menu: true),
           UnreadCount(unread),
         ]),
       ),
