@@ -108,7 +108,7 @@ Chat, plan matches on the map, and stay connected with your team.
 | `lib/notify.dart` | Push notifications |
 | `lib/upload.dart` | File uploads for chat |
 | `lib/update.dart` | In-app update check |
-| `server/worker.js` | Cloudflare Worker: push notifications and reset codes |
+| `server/worker.js` | Cloudflare Worker: push notifications, reset codes and call tokens |
 | `server/wrangler.toml` | Cloudflare Worker configuration |
 | `assets/icon.png` | App logo and icon |
 | `assets/logo.png` | App logo |
@@ -134,7 +134,6 @@ The build workflow also needs these GitHub repository secrets (**Settings → Se
 
 | Secret | Value |
 |--------|-------|
-| `AGORA_APP_ID` | Agora App ID for voice and video calls |
 | `FIREBASE_SERVICE_ACCOUNT` | Firebase service account JSON, used to send update notifications |
 
 The Cloudflare Worker in `server/` needs these secrets, set only in the Cloudflare dashboard:
@@ -144,6 +143,8 @@ The Cloudflare Worker in `server/` needs these secrets, set only in the Cloudfla
 | `SERVICE_ACCOUNT` | Firebase service account JSON |
 | `BREVO_KEY` | Brevo API key with Transactional email access |
 | `MAIL_FROM` | Sender address verified in Brevo |
+| `AGORA_APP_ID` | Agora App ID for voice and video calls |
+| `AGORA_APP_CERTIFICATE` | Agora primary certificate, used to sign call tokens |
 
 **Never commit a key or secret to this repository.** Brevo API keys expire, so replace `BREVO_KEY` if reset emails stop.
 
