@@ -96,10 +96,7 @@ void _showNotice(BuildContext context, IconData icon, String title, String text,
             colors: [Color(0xFF0B2244), Color(0xFF050A14)],
           ),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: _blue, width: 1.4),
-          boxShadow: [
-            BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 28),
-          ],
+          border: Border.all(color: _blue.withOpacity(0.3), width: 1.2),
         ),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -163,7 +160,8 @@ Widget _buildBox(String label, int build, bool latest) {
     decoration: BoxDecoration(
       color: latest ? _blue.withOpacity(0.18) : Colors.white10,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: latest ? _blue : Colors.white24),
+      border: Border.all(
+          color: latest ? _blue.withOpacity(0.3) : Colors.white24),
     ),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       Text(label,
@@ -298,10 +296,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             colors: [Color(0xFF0B2244), Color(0xFF050A14)],
           ),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: _blue, width: 1.4),
-          boxShadow: [
-            BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 28),
-          ],
+          border: Border.all(color: _blue.withOpacity(0.3), width: 1.2),
         ),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -313,9 +308,6 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 shape: BoxShape.circle,
                 color: Colors.black,
                 border: Border.all(color: _blue, width: 2),
-                boxShadow: [
-                  BoxShadow(color: _blue.withOpacity(0.6), blurRadius: 18),
-                ],
               ),
               child: ClipOval(child: Image.asset('assets/icon.png')),
             ),
