@@ -29,6 +29,7 @@ import 'schedule.dart';
 import 'poll.dart';
 import 'voice.dart';
 import 'inbox_feed.dart';
+import 'inbox.dart';
 
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
@@ -93,7 +94,7 @@ class App extends StatelessWidget {
 
           return snapshot.data == null
               ? const LoginScreen()
-              : const Home();
+              : const NewHome();
         },
       ),
     );
