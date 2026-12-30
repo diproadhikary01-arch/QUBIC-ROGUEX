@@ -76,6 +76,10 @@ jobs:
 
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"\/>\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"\/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"\/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"\/>\n    <uses-permission android:name="android.permission.BLUETOOTH"\/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"\/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"\/>\n    <application/' "$M"
 
+          # A running call shows a notification and keeps the microphone on in the background
+          sed -i '0,/<application/s//<uses-permission android:name="android.permission.FOREGROUND_SERVICE"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"\/>\n    <application/' "$M"
+          sed -i 's/<\/application>/    <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService" android:foregroundServiceType="microphone|camera" android:stopWithTask="true" android:exported="false"\/>\n    <\/application>/' "$M"
+
       # Enable desugaring
       - name: Enable desugaring
         run: |
@@ -115,7 +119,7 @@ jobs:
       # Keep the call library in the release build
       - name: Keep call library
         run: |
-          printf '%s\n' '-keep class io.agora.** { *; }' '-dontwarn io.agora.**' >> android/app/proguard-rules.pro
+          printf '%s\n' '-keep class io.agora.** { *; }' '-dontwarn io.agora.**' '-keep class com.pravera.** { *; }' >> android/app/proguard-rules.pro
 
       # Generate app icon
       - name: Generate app icon
