@@ -139,6 +139,7 @@ class GeneralChat extends StatelessWidget {
               ),
             ]),
           ),
+          const CallBanner('squad_room', 'General Chat'),
           const Expanded(child: ChatView('squad_room', compact: true)),
         ]);
       },
@@ -519,6 +520,7 @@ class _GroupChatState extends State<GroupChat> {
           ),
           body: SafeArea(
             child: Column(children: [
+              CallBanner('groups/${widget.id}', name),
               Expanded(child: ChatView('groups/${widget.id}')),
             ]),
           ),
