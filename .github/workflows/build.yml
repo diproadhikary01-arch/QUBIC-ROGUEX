@@ -222,11 +222,17 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # Friendly file name. app-release.apk stays for the in-app updater
+      - name: Rename APK
+        run: |
+          D=build/app/outputs/flutter-apk
+          cp $D/app-release.apk $D/QUBIC-ROGUEX.apk
+
       # Upload APK artifact
       - uses: actions/upload-artifact@v4
         with:
           name: QUBIC-ROGUEX-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/QUBIC-ROGUEX.apk
 
       # Publish GitHub release
       - name: Publish release
@@ -235,7 +241,9 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: QUBIC ROGUEX build ${{ github.run_number }}
           body: A new version of QUBIC ROGUEX is available.
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: |
+            build/app/outputs/flutter-apk/QUBIC-ROGUEX.apk
+            build/app/outputs/flutter-apk/app-release.apk
 
       # Tell everyone about the update (only when asked)
       - name: Send update notification
