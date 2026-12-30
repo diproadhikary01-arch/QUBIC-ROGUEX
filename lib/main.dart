@@ -636,7 +636,10 @@ class PrivateChat extends StatelessWidget {
         actions: [CallButtons(chatId: chatId, title: name)],
       ),
       body: SafeArea(
-        child: ChatView(chatId),
+        child: Column(children: [
+          CallBanner(chatId, name),
+          Expanded(child: ChatView(chatId)),
+        ]),
       ),
     );
   }
