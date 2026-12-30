@@ -1614,6 +1614,11 @@ class _ChatViewState extends State<ChatView> {
                                             ),
                                           ),
                                           const SizedBox(width: 4),
+                                          AvatarBadge(
+                                            (m['uid'] ?? '').toString(),
+                                            size: 18,
+                                          ),
+                                          const SizedBox(width: 4),
                                           StaffBadge(
                                             uid: (m['uid'] ?? '').toString(),
                                             size: 9,
