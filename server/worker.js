@@ -1,5 +1,6 @@
-// Cloudflare Worker: chat push notifications and password reset codes.
-// Secrets needed: SERVICE_ACCOUNT (Firebase JSON), BREVO_KEY, MAIL_FROM.
+// Cloudflare Worker: chat push notifications, password reset codes and call tokens.
+// Secrets needed: SERVICE_ACCOUNT (Firebase JSON), BREVO_KEY, MAIL_FROM,
+// AGORA_APP_ID, AGORA_APP_CERTIFICATE.
 
 const enc = new TextEncoder();
 const b64u = (buf) =>
@@ -188,6 +189,98 @@ async function reset(request, env, action) {
   return Response.json({ ok: true });
 }
 
+// ---------- Call tokens (Agora AccessToken2) ----------
+
+const le = (size, v) => {
+  const b = new Uint8Array(size);
+  const view = new DataView(b.buffer);
+  if (size === 2) view.setUint16(0, v, true);
+  else view.setUint32(0, v, true);
+  return b;
+};
+const u16 = (v) => le(2, v);
+const u32 = (v) => le(4, v);
+const join = (...parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+};
+const sized = (bytes) => join(u16(bytes.length), bytes);
+
+async function sha(key, data) {
+  const k = await crypto.subtle.importKey(
+    'raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, data));
+}
+
+// A token that lets one user (uid) talk in one channel for `seconds`
+export async function rtcToken(appId, certificate, channel, uid, seconds, issued, salt) {
+  // join channel, publish audio, video and data
+  const privileges = [1, 2, 3, 4];
+  const info = join(
+    sized(enc.encode(appId)), u32(issued), u32(seconds), u32(salt),
+    u16(1),                                   // one service
+    u16(1), u16(privileges.length),           // the RTC service
+    ...privileges.map((p) => join(u16(p), u32(seconds))),
+    sized(enc.encode(channel)), sized(enc.encode(String(uid))));
+  const key = await sha(u32(salt), await sha(u32(issued), enc.encode(certificate)));
+  const content = join(sized(await sha(key, info)), info);
+  const packed = new Uint8Array(await new Response(
+    new Blob([content]).stream().pipeThrough(new CompressionStream('deflate'))
+  ).arrayBuffer());
+  return '007' + btoa(String.fromCharCode(...packed));
+}
+
+// Gives a token only to someone who belongs to the chat and is in its call
+async function callToken(request, env) {
+  const appId = String(env.AGORA_APP_ID || '').trim();
+  const certificate = String(env.AGORA_APP_CERTIFICATE || '').trim();
+  const hex = /^[0-9a-f]{32}$/i;
+  if (!hex.test(appId) || !hex.test(certificate)) {
+    return fail('Call keys are missing or wrong on the server.', 500);
+  }
+
+  const sa = JSON.parse(env.SERVICE_ACCOUNT);
+  const idToken = (request.headers.get('Authorization') || '').replace('Bearer ', '');
+  const uid = await verifyUser(idToken, sa.project_id);
+
+  const chatId = String((await request.json()).chatId || '');
+  if (!/^(groups\/)?[\w-]+$/.test(chatId)) return fail('Bad chat.');
+  const isGroup = chatId.startsWith('groups/');
+  const chat = isGroup ? chatId : `chats/${chatId}`;
+
+  const auth = { Authorization: `Bearer ${await accessToken(sa)}` };
+  const get = async (p) => {
+    const r = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/${p}`,
+      { headers: auth });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`read failed ${r.status}`);
+    return r.json();
+  };
+
+  if (isGroup) {
+    if (!list(await get(chat), 'members').includes(uid)) return fail('Not allowed.', 403);
+  } else if (chatId !== 'squad_room' && !chatId.split('_').includes(uid)) {
+    return fail('Not allowed.', 403);
+  }
+
+  const call = await get(`${chat}/meta/call`);
+  const me = call?.fields?.members?.mapValue?.fields?.[uid]?.mapValue;
+  const channel = str(call, 'channel');
+  const agoraUid = num(me, 'agora');
+  if (!channel || !agoraUid) return fail('The call has ended.', 404);
+
+  const token = await rtcToken(appId, certificate, channel, agoraUid, 86400,
+    Math.floor(Date.now() / 1000),
+    1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 99999999));
+  return Response.json({ appId, token });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method !== 'POST') return new Response('OK');
@@ -195,6 +288,7 @@ export default {
       const route = new URL(request.url).pathname;
       if (route === '/reset/send') return await reset(request, env, 'send');
       if (route === '/reset/confirm') return await reset(request, env, 'confirm');
+      if (route === '/agora/token') return await callToken(request, env);
 
       const sa = JSON.parse(env.SERVICE_ACCOUNT);
       const idToken = (request.headers.get('Authorization') || '').replace('Bearer ', '');
