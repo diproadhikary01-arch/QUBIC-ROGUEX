@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
+import 'call.dart';
 import 'staff.dart';
 import 'badges.dart';
 import 'squad.dart' show lastSeenText, isOnline;
@@ -226,6 +227,11 @@ class UserProfile extends StatelessWidget {
                                   name: name)));
                     },
                   ),
+                ),
+              if (uid != me)
+                Center(
+                  child: CallButtons(
+                      chatId: ([me, uid]..sort()).join('_'), title: name),
                 ),
             ]),
           );
