@@ -295,13 +295,6 @@ class Profile extends StatelessWidget {
                   style: TextStyle(
                       letterSpacing: 3, fontWeight: FontWeight.bold)),
             ),
-            const Center(
-              child: Text('Together We Rise',
-                  style: TextStyle(
-                      color: _blue,
-                      fontStyle: FontStyle.italic,
-                      fontSize: 16)),
-            ),
           ]),
         );
       },
