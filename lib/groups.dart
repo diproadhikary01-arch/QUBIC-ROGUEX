@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'main.dart';
+import 'call.dart';
 import 'player_details.dart';
 import 'leaderboard.dart' show adminStream;
 
@@ -111,6 +112,8 @@ class GeneralChat extends StatelessWidget {
                               fontSize: 16, fontWeight: FontWeight.w800)),
                     ]),
               ),
+              const CallButtons(
+                  chatId: 'squad_room', title: 'General Chat', menu: true),
               IconButton(
                 tooltip: 'Join Discord VC',
                 icon: const Icon(Icons.headset_mic, color: kBlue),
@@ -489,6 +492,8 @@ class _GroupChatState extends State<GroupChat> {
               ),
             ]),
             actions: [
+              CallButtons(
+                  chatId: 'groups/${widget.id}', title: name, menu: true),
               IconButton(
                 tooltip: 'Join Discord VC',
                 icon: const Icon(Icons.headset_mic, color: kBlue),
