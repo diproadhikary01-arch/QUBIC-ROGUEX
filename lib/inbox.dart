@@ -227,6 +227,7 @@ class Inbox extends StatelessWidget {
 
     return Column(children: [
       Header('Inbox', 'Your messages', trailing: _profileButton(context, me)),
+      const InboxCalls(),
       Expanded(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: db.collection('users').snapshots(),
