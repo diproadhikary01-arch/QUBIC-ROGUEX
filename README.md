@@ -36,7 +36,7 @@ Chat, plan matches on the map, and stay connected with your team.
 | 🗂️ **Player Details** | A private form visible only to the player, the Owner, and Admins |
 | 🔔 **Notifications** | Push alerts with sound, even when the app is closed, plus new version alerts |
 | 🔄 **Updates** | Check, download, and install inside the app |
-| 🎧 **Voice Chat** | Discord voice channel links |
+| 📞 **Calls** | Voice and video calls in private, group, and General chats, plus Discord voice links |
 | 🏆 **Leaderboard** | Squad leaderboard |
 
 ## 🗺️ Match Planner
@@ -103,7 +103,7 @@ Chat, plan matches on the map, and stay connected with your team.
 | `lib/planner.dart` | Match planner: map, drawing tools, and elements |
 | `lib/element_images.dart` | Built-in pictures for the planner's characters and items |
 | `lib/leaderboard.dart` | Leaderboard and admin check |
-| `lib/call.dart` | Call setup (in-app calls are currently removed) |
+| `lib/call.dart` | Voice and video calls |
 | `lib/chat_bg.dart` | Animated chat background |
 | `lib/notify.dart` | Push notifications |
 | `lib/upload.dart` | File uploads for chat |
@@ -134,7 +134,7 @@ The build workflow also needs these GitHub repository secrets (**Settings → Se
 
 | Secret | Value |
 |--------|-------|
-| `AGORA_APP_ID` | Agora App ID (not needed while in-app calls are removed) |
+| `AGORA_APP_ID` | Agora App ID for voice and video calls |
 | `FIREBASE_SERVICE_ACCOUNT` | Firebase service account JSON, used to send update notifications |
 
 The Cloudflare Worker in `server/` needs these secrets, set only in the Cloudflare dashboard:
