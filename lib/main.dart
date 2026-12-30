@@ -1664,23 +1664,11 @@ class _ChatViewState extends State<ChatView> {
                           AnimatedBuilder(
                             animation: signals,
                             builder: (context, _) {
-                              final names = signals.seenBy(sent);
-                              if (names.isEmpty) {
+                              final people = signals.seenBy(sent);
+                              if (people.isEmpty) {
                                 return const SizedBox.shrink();
                               }
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: Text(
-                                  isDirect
-                                      ? 'Seen'
-                                      : 'Seen by ${names.join(', ')}',
-                                  textAlign: TextAlign.right,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white54,
-                                  ),
-                                ),
-                              );
+                              return SeenAvatars(people);
                             },
                           ),
                         ],
