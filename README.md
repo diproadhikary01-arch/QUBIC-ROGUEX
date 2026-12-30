@@ -49,7 +49,7 @@ Chat, plan matches on the map, and stay connected with your team.
 ## 📲 Download
 
 1. Open the [**latest release**](https://github.com/diproadhikary01-arch/QUBIC-ROGUEX/releases/latest)
-2. Download `app-release.apk`
+2. Download `QUBIC-ROGUEX.apk`
 3. Install it on your Android phone
 4. Allow notifications
 
