@@ -1,5 +1,6 @@
 // Reply, seen, typing and pinned message for every chat.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -96,14 +97,14 @@ class ChatSignals extends ChangeNotifier {
     }
   }
 
-  /// Names of the other people who have seen a message sent at [time].
-  List<String> seenBy(Timestamp time) {
-    final names = <String>[];
+  /// The other people (uid and name) who have seen a message sent at [time].
+  Map<String, String> seenBy(Timestamp time) {
+    final names = <String, String>{};
     _seen.forEach((uid, value) {
       if (uid == _me || value is! Map) return;
       final at = value['at'];
       if (at is Timestamp && at.compareTo(time) >= 0) {
-        names.add((value['name'] ?? 'Player').toString());
+        names[uid] = (value['name'] ?? 'Player').toString();
       }
     });
     return names;
@@ -372,6 +373,90 @@ class _SwipeToReplyState extends State<SwipeToReply> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Small round pictures of the people who have seen a message.
+class SeenAvatars extends StatelessWidget {
+  final Map<String, String> people;
+
+  const SeenAvatars(this.people, {super.key});
+
+  static const _max = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = people.entries.take(_max).toList();
+    final more = people.length - shown.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, right: 4, bottom: 4),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final p in shown)
+          Padding(
+            key: ValueKey(p.key),
+            padding: const EdgeInsets.only(left: 3),
+            child: _SeenAvatar(p.key, p.value),
+          ),
+        if (more > 0)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text('+$more',
+                style: const TextStyle(fontSize: 11, color: Colors.white54)),
+          ),
+      ]),
+    );
+  }
+}
+
+class _SeenAvatar extends StatefulWidget {
+  final String uid;
+  final String name;
+
+  const _SeenAvatar(this.uid, this.name);
+
+  @override
+  State<_SeenAvatar> createState() => _SeenAvatarState();
+}
+
+class _SeenAvatarState extends State<_SeenAvatar> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> user =
+      FirebaseFirestore.instance.collection('users').doc(widget.uid).snapshots();
+
+  // Kept, so the picture is not decoded again on every rebuild
+  String _photo = '';
+  MemoryImage? _image;
+
+  MemoryImage? image(String photo) {
+    if (photo != _photo) {
+      _photo = photo;
+      try {
+        _image = photo.isEmpty ? null : MemoryImage(base64Decode(photo));
+      } catch (_) {
+        _image = null;
+      }
+    }
+    return _image;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: user,
+      builder: (context, s) {
+        final picture = image((s.data?.data()?['photo'] ?? '').toString());
+        final name = widget.name;
+        return CircleAvatar(
+          radius: 8,
+          backgroundColor: const Color(0xFF0F1E36),
+          backgroundImage: picture,
+          child: picture == null
+              ? Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                  style: const TextStyle(
+                      fontSize: 9, fontWeight: FontWeight.bold))
+              : null,
+        );
+      },
     );
   }
 }
