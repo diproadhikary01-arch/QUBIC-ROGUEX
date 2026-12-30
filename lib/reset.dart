@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 // Put your Cloudflare Worker address here, without a slash at the end
-const _server = 'https://roguex-push.YOUR-NAME.workers.dev';
+const _server = 'https://roguex-push.diproadhikary01.workers.dev';
 
 const _blue = Color(0xFF1E90FF);
 
