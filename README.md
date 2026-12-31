@@ -28,15 +28,17 @@ Chat, plan matches on the map, and stay connected with your team.
 |---|---|
 | 🔐 **Secure Login** | Email and password, Continue with Google, and 6 digit email code for Forgot and Change Password |
 | 💬 **Messaging** | Private, General, and locked group chats in real time, with last message preview and unread badges |
-| 🎙️ **Media** | Photo, camera, video, and voice messages |
-| ↩️ **Chat Tools** | @mentions, swipe to reply, pins, typing and seen status, reactions, edit, unsend, and clickable links |
+| 🎙️ **Media** | Photo, camera, video, and voice messages; listen to a voice message before sending it |
+| ↩️ **Chat Tools** | @mentions, swipe to reply, pins, typing and seen status, reactions, edit, unsend, clickable links, and saved message drafts |
 | 📅 **Squad Planning** | Match schedule with RSVP, polls, and tournament announcements |
+| ⏰ **Match Alarm** | Private group matches ring at match time with a spoken "Match time" alert |
 | 🏅 **Profiles** | Free Fire UID, squad role, badges (also beside names in chat), and active status |
 | 🛡️ **Staff Control** | Owner and Admin roles; the Owner can delete player accounts |
 | 🗂️ **Player Details** | A private form visible only to the player, the Owner, and Admins |
 | 🔔 **Notifications** | Push alerts with sound, even when the app is closed, plus new version alerts |
 | 🔄 **Updates** | Check, download, and install inside the app |
 | 📞 **Calls** | Voice and video calls in private, group, and General chats, plus Discord voice links |
+| 🖥️ **In Call** | Turn the camera on during a voice call, share your screen, and mute or disconnect from the notification bar |
 | 🏆 **Leaderboard** | Squad leaderboard |
 
 ## 🗺️ Match Planner
@@ -53,6 +55,8 @@ Chat, plan matches on the map, and stay connected with your team.
 3. Install it on your Android phone
 4. Allow notifications
 
+> **Match alarm:** open the app once after a match is added so your phone can set the alarm. If your phone's battery saver blocks it, set this app to **No restrictions**.
+
 ## 🧰 Tech Stack
 
 | Layer | Technology |
@@ -60,6 +64,7 @@ Chat, plan matches on the map, and stay connected with your team.
 | App | Flutter (Android) |
 | Login | Firebase Authentication |
 | Database | Cloud Firestore |
+| Calls | Agora |
 | Push | Firebase Cloud Messaging |
 | Server | Cloudflare Workers |
 | Email | Brevo |
@@ -73,6 +78,8 @@ Chat, plan matches on the map, and stay connected with your team.
 - [ ] Room code sharing
 - [x] Match schedule with RSVP
 - [x] Polls
+- [x] Voice and video calls with screen sharing
+- [x] Match alarm for private groups
 - [x] Planner character and item images
 - [ ] Team logos in the planner
 - [ ] Save custom planner elements permanently on the device
@@ -98,7 +105,9 @@ Chat, plan matches on the map, and stay connected with your team.
 | `lib/groups.dart` | General chat, Private tab, and group chats |
 | `lib/chat_extras.dart` | Reply, pin, typing, and seen |
 | `lib/voice.dart` | Voice messages |
+| `lib/drafts.dart` | Saved unsent messages |
 | `lib/schedule.dart` | Match schedule |
+| `lib/alarms.dart` | Match time alarm |
 | `lib/poll.dart` | Polls |
 | `lib/planner.dart` | Match planner: map, drawing tools, and elements |
 | `lib/element_images.dart` | Built-in pictures for the planner's characters and items |
@@ -113,6 +122,8 @@ Chat, plan matches on the map, and stay connected with your team.
 | `assets/icon.png` | App logo and icon |
 | `assets/logo.png` | App logo |
 | `assets/google.png` | Google logo on the sign-in button |
+| `assets/msg_sound.wav` | Message notification sound |
+| `assets/match_time.wav` | Match alarm voice |
 | `.github/workflows/build.yml` | APK build and update notification workflow |
 
 </details>
