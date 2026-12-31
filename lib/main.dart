@@ -28,6 +28,7 @@ import 'staff.dart';
 import 'schedule.dart';
 import 'poll.dart';
 import 'voice.dart';
+import 'drafts.dart';
 import 'inbox_feed.dart';
 import 'inbox.dart';
 
@@ -705,6 +706,7 @@ class _ChatViewState extends State<ChatView> {
   void initState() {
     super.initState();
     signals = ChatSignals(msgs.parent!);
+    _restoreDraft();
     // In General Chat only admins can pin
     if (widget.chatId == 'squad_room') {
       adminSub = adminStream().listen((v) {
@@ -713,6 +715,20 @@ class _ChatViewState extends State<ChatView> {
     } else {
       canPin = true;
     }
+  }
+
+  // Brings back what was typed here before, then keeps it saved
+  Future<void> _restoreDraft() async {
+    await loadDrafts();
+    if (!mounted) return;
+    if (ctrl.text.isEmpty) {
+      final text = draftOf(widget.chatId);
+      ctrl.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    }
+    ctrl.addListener(() => saveDraft(widget.chatId, ctrl.text));
   }
 
   double get _fs => widget.compact ? 13.0 : 15.0;
