@@ -80,6 +80,24 @@ jobs:
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.FOREGROUND_SERVICE"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"\/>\n    <application/' "$M"
           sed -i 's/<\/application>/    <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService" android:foregroundServiceType="microphone|camera" android:stopWithTask="true" android:exported="false"\/>\n    <\/application>/' "$M"
 
+      # Match alarms ring at the set time, also when the app is closed
+      - name: Set up alarms
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          P=com.dexterous.flutterlocalnotifications
+
+          for n in RECEIVE_BOOT_COMPLETED USE_EXACT_ALARM SCHEDULE_EXACT_ALARM VIBRATE; do
+            sed -i "0,/<application/s//<uses-permission android:name=\"android.permission.$n\"\/>\n    <application/" "$M"
+          done
+
+          R="<receiver android:exported=\"false\" android:name=\"$P.ActionBroadcastReceiver\"\/>"
+          R="$R<receiver android:exported=\"false\" android:name=\"$P.ScheduledNotificationReceiver\"\/>"
+          R="$R<receiver android:exported=\"false\" android:name=\"$P.ScheduledNotificationBootReceiver\"><intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"\/><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"\/><\/intent-filter><\/receiver>"
+          sed -i "s/<\/application>/    $R\n    <\/application>/" "$M"
+
+          # Without these the saved alarms break in the release build
+          printf '%s\n' '-keepattributes Signature' '-keep class com.dexterous.** { *; }' '-keep class com.google.gson.reflect.TypeToken { *; }' '-keep class * extends com.google.gson.reflect.TypeToken' >> android/app/proguard-rules.pro
+
       # Enable desugaring
       - name: Enable desugaring
         run: |
@@ -198,8 +216,9 @@ jobs:
           R=android/app/src/main/res/raw
           mkdir -p $R
           cp assets/msg_sound.wav $R/msg_sound.wav
+          cp assets/match_time.wav $R/match_time.wav
           # Stop the release build from removing the sound as "unused"
-          echo '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/msg_sound,@string/default_web_client_id" />' > $R/keep.xml
+          echo '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/msg_sound,@raw/match_time,@string/default_web_client_id" />' > $R/keep.xml
 
       # Generate Firebase config
       - name: Generate Firebase config
