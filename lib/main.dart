@@ -1768,17 +1768,23 @@ class _ChatViewState extends State<ChatView> {
                       );
 
                       final sent = m['time'];
-                      if (i != lastMine || sent is! Timestamp) return bubble;
+                      // Also under the newest message of the chat, whoever sent it
+                      if ((i != lastMine && i != 0) || sent is! Timestamp) {
+                        return bubble;
+                      }
 
-                      // "Seen" under my newest message
+                      // "Seen" pictures
                       return Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: m['uid'] == me
+                            ? CrossAxisAlignment.end
+                            : CrossAxisAlignment.start,
                         children: [
                           bubble,
                           AnimatedBuilder(
                             animation: signals,
                             builder: (context, _) {
-                              final people = signals.seenBy(sent);
+                              final people = signals.seenBy(sent)
+                                ..remove(m['uid']); // not the sender
                               if (people.isEmpty) {
                                 return const SizedBox.shrink();
                               }
