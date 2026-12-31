@@ -85,8 +85,11 @@ Future<void> setupCalls() async {
   FlutterForegroundTask.addTaskDataCallback(_fromNotification);
   FlutterForegroundTask.init(
     androidNotificationOptions: AndroidNotificationOptions(
-      channelId: 'ongoing_call',
+      // New id: Android never changes the settings of an old channel
+      channelId: 'ongoing_call_v2',
       channelName: 'Ongoing call',
+      channelImportance: NotificationChannelImportance.DEFAULT,
+      priority: NotificationPriority.DEFAULT,
       onlyAlertOnce: true,
     ),
     iosNotificationOptions: const IOSNotificationOptions(),
@@ -104,6 +107,7 @@ void _fromNotification(Object data) {
   final call = _active.value;
   if (call == null) return;
   if (data == 'mute') call.toggleMute();
+  if (data == 'deafen') call.toggleDeafen();
   if (data == 'end') call.end();
   if (data == 'open') _openScreen();
   // Swiped away: put it back, the buttons are needed
@@ -764,6 +768,7 @@ class _CallSession extends ChangeNotifier {
   bool initialized = false;
   bool previewing = false;
   bool muted = false;
+  bool deafened = false;
   late bool cameraOn = video; // my own camera
   bool cameraBusy = false;
   Set<int> cameras = {}; // whose cameras are on
@@ -852,11 +857,13 @@ class _CallSession extends ChangeNotifier {
 
   List<NotificationButton> get buttons => [
         NotificationButton(id: 'mute', text: muted ? 'Unmute' : 'Mute'),
-        const NotificationButton(id: 'end', text: 'Disconnect'),
+        NotificationButton(id: 'deafen', text: deafened ? 'Undeafen' : 'Deafen'),
+        const NotificationButton(id: 'end', text: 'Hang up'),
       ];
 
   String get noticeText =>
-      '${cameraOn ? 'Video' : 'Voice'} call${muted ? '  •  Muted' : ''}';
+      '${cameraOn ? 'Video' : 'Voice'} call${muted ? '  •  Muted' : ''}'
+      '${deafened ? '  •  Deafened' : ''}';
 
   // Keeps the microphone working while another app is open
   Future<void> showNotice() async {
@@ -873,10 +880,13 @@ class _CallSession extends ChangeNotifier {
         callback: callServiceMain,
       );
       if (result is ServiceRequestFailure) {
-        debugPrint('call notification failed: ${result.error}');
+        _say('Call notification failed: ${result.error}');
+      } else if (!(await Permission.notification.status).isGranted) {
+        _say('Turn on Notifications for QUBIC ROGUEX in phone Settings');
+        await openAppSettings();
       }
     } catch (e) {
-      debugPrint('call notification failed: $e');
+      _say('Call notification failed: $e');
     }
   }
 
@@ -992,14 +1002,28 @@ class _CallSession extends ChangeNotifier {
       );
       // Mute may have been pressed while connecting
       if (muted) await engine.muteLocalAudioStream(true);
+      if (deafened) await engine.muteAllRemoteAudioStreams(true);
     } catch (e) {
-      show('Could not connect: $e');
+      // Leave the call, so others do not see a call that nobody is in
+      _say('Could not connect: $e');
+      end();
     }
   }
 
   void toggleMute() {
     muted = !muted;
     if (initialized) engine.muteLocalAudioStream(muted);
+    FlutterForegroundTask.updateService(
+      notificationText: noticeText,
+      notificationButtons: buttons,
+    );
+    update();
+  }
+
+  // Stops hearing the others; the microphone is not changed
+  void toggleDeafen() {
+    deafened = !deafened;
+    if (initialized) engine.muteAllRemoteAudioStreams(deafened);
     FlutterForegroundTask.updateService(
       notificationText: noticeText,
       notificationButtons: buttons,
