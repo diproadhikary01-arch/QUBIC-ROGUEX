@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -22,13 +23,59 @@ const _channel = AndroidNotificationChannel('msgs_tung', 'Messages',
     importance: Importance.high,
     sound: _sound);
 
+// A call push has no "notification" part, so this runs and rings the phone
+const _callId = 777;
+const _callSound =
+    UriAndroidNotificationSound('content://settings/system/ringtone');
+const _callChannel = AndroidNotificationChannel(
+    'incoming_calls', 'Incoming calls',
+    description: 'Rings for a call',
+    importance: Importance.max,
+    sound: _callSound,
+    audioAttributesUsage: AudioAttributesUsage.notificationRingtone);
+
+@pragma('vm:entry-point')
+Future<void> _onBackgroundPush(RemoteMessage m) async {
+  if (m.data['kind'] != 'call') return;
+  final plugin = FlutterLocalNotificationsPlugin();
+  await plugin.initialize(const InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+  await plugin.show(
+    _callId,
+    m.data['title'] ?? 'Incoming call',
+    'Tap to open and answer',
+    NotificationDetails(
+      android: AndroidNotificationDetails(
+        _callChannel.id,
+        _callChannel.name,
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.call,
+        sound: _callSound,
+        audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+        fullScreenIntent: true,
+        additionalFlags: Int32List.fromList([4]), // repeat the ringtone
+        timeoutAfter: 45000,
+      ),
+    ),
+  );
+}
+
+// Held so that it keeps listening
+AppLifecycleListener? _resume;
+
 Future<void> initNotifications() async {
+  FirebaseMessaging.onBackgroundMessage(_onBackgroundPush);
   await _plugin.initialize(const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher')));
   final android = _plugin.resolvePlatformSpecificImplementation<
       AndroidFlutterLocalNotificationsPlugin>();
   // The channel must exist before a push arrives while the app is closed
   await android?.createNotificationChannel(_channel);
+  await android?.createNotificationChannel(_callChannel);
+  // Opening the app stops the ringing; the app shows its own call screen
+  await _plugin.cancel(_callId);
+  _resume = AppLifecycleListener(onResume: () => _plugin.cancel(_callId));
   await android?.requestNotificationsPermission();
   // Every phone joins this topic to hear about app updates.
   // Not awaited, so a slow network cannot delay app start.
