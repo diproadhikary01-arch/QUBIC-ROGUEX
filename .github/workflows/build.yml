@@ -98,6 +98,28 @@ jobs:
           # Without these the saved alarms break in the release build
           printf '%s\n' '-keepattributes Signature' '-keep class com.dexterous.** { *; }' '-keep class com.google.gson.reflect.TypeToken { *; }' '-keep class * extends com.google.gson.reflect.TypeToken' >> android/app/proguard-rules.pro
 
+      # A call lives in the Dart engine. Keep the engine when Android closes the screen
+      - name: Keep calls running outside the app
+        run: |
+          F=$(find android/app/src/main -name MainActivity.kt)
+          PKG=$(grep '^package' "$F")
+          printf '%s\n' "$PKG" '' \
+            'import android.content.Context' \
+            'import io.flutter.embedding.android.FlutterActivity' \
+            'import io.flutter.embedding.engine.FlutterEngine' \
+            'import io.flutter.embedding.engine.FlutterEngineCache' \
+            '' \
+            'class MainActivity : FlutterActivity() {' \
+            '    override fun provideFlutterEngine(context: Context): FlutterEngine {' \
+            '        val cache = FlutterEngineCache.getInstance()' \
+            '        return cache.get("main")' \
+            '            ?: FlutterEngine(context.applicationContext).also { cache.put("main", it) }' \
+            '    }' \
+            '' \
+            '    override fun shouldDestroyEngineWithHost(): Boolean = false' \
+            '}' > "$F"
+          cat "$F"
+
       # Enable desugaring
       - name: Enable desugaring
         run: |
