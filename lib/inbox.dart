@@ -18,6 +18,8 @@ import 'badges.dart' show AvatarBadge;
 import 'inbox_feed.dart';
 import 'planner.dart';
 import 'call.dart';
+import 'alarms.dart';
+import 'drafts.dart';
 import 'update.dart';
 
 typedef _Ref = DocumentReference<Map<String, dynamic>>;
@@ -41,6 +43,8 @@ class _NewHomeState extends State<NewHome> {
     super.initState();
     startPresence();
     startCalls();
+    startAlarms();
+    loadDrafts();
     startNotifications();
     startStaffListener();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -52,6 +56,7 @@ class _NewHomeState extends State<NewHome> {
   void dispose() {
     stopNotifications();
     stopCalls();
+    stopAlarms();
     stopStaffListener();
     super.dispose();
   }
@@ -393,7 +398,10 @@ class _InboxCard extends StatelessWidget {
                 StaffBadge(uid: uid),
               ]),
               const SizedBox(height: 3),
-              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              ValueListenableBuilder<Map<String, String>>(
+                valueListenable: drafts,
+                builder: (context, _, __) =>
+                    StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: db
                     .collection('chats')
                     .doc(id)
@@ -412,6 +420,21 @@ class _InboxCard extends StatelessWidget {
                   final style = TextStyle(
                       color: fresh ? Colors.white : Colors.white54,
                       fontWeight: fresh ? FontWeight.w700 : FontWeight.w400);
+                  final draft = draftOf(id).replaceAll('\n', ' ');
+                  if (draft.isNotEmpty) {
+                    return Text.rich(
+                      TextSpan(children: [
+                        const TextSpan(
+                            text: 'Draft: ',
+                            style: TextStyle(
+                                color: Colors.redAccent,
+                                fontWeight: FontWeight.w700)),
+                        TextSpan(text: draft, style: style),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    );
+                  }
                   // A long message is cut short, the time always stays
                   return Row(children: [
                     Flexible(
@@ -425,6 +448,7 @@ class _InboxCard extends StatelessWidget {
                           style: style),
                   ]);
                 },
+                    ),
               ),
             ]),
           ),
