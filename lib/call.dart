@@ -3,10 +3,13 @@
 // The call state of a chat is kept in <chat>/meta/call.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -202,10 +205,12 @@ class _Ringing extends StatefulWidget {
 class _RingingState extends State<_Ringing> {
   StreamSubscription<dynamic>? sub;
   Timer? timer;
+  final _Tone tone = _Tone.ringtone();
 
   @override
   void initState() {
     super.initState();
+    tone.play();
     timer = Timer(const Duration(seconds: 40), close);
     // Stop ringing when the caller hangs up
     sub = _callDoc(widget.chatId).snapshots().listen((s) {
@@ -225,6 +230,7 @@ class _RingingState extends State<_Ringing> {
   void dispose() {
     sub?.cancel();
     timer?.cancel();
+    tone.stop();
     super.dispose();
   }
 
@@ -240,7 +246,7 @@ class _RingingState extends State<_Ringing> {
             const SizedBox(height: 28),
             const _Brand(),
             const Spacer(),
-            _Pulse(active: true, child: _Face(caller, widget.by, 68)),
+            _Ring(_Face(caller, widget.by, 68)),
             Text(widget.by,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -343,6 +349,8 @@ Future<void> startCall(String chatId, String title, bool video) async {
       channel: channel,
       video: isVideo,
       agoraUid: agoraUid,
+      // The one who starts a call hears it ringing; nobody rings in General
+      caller: created && chatId != 'squad_room',
     );
     _active.value = session;
     session.start();
@@ -690,6 +698,7 @@ class _CallSession extends ChangeNotifier {
   final String channel;
   final bool video;
   final int agoraUid;
+  final bool caller;
 
   _CallSession({
     required this.chatId,
@@ -697,8 +706,13 @@ class _CallSession extends ChangeNotifier {
     required this.channel,
     required this.video,
     required this.agoraUid,
+    required this.caller,
   });
 
+  final _Tone ringback = _Tone.ringback();
+  bool sharing = false; // my screen is being shown to the others
+  bool shareAsked = false;
+  Set<int> sharers = {}; // who else is showing their screen
   final String me = _me;
   final RtcEngine engine = createAgoraRtcEngine();
   final Set<int> remotes = {};
@@ -731,13 +745,16 @@ class _CallSession extends ChangeNotifier {
       final members = s.data()?['members'];
       if (members is! Map) return;
       final found = <int, ({String uid, String name})>{};
+      final showing = <int>{};
       members.forEach((uid, m) {
         if (m is Map && m['agora'] is int) {
           found[m['agora'] as int] =
               (uid: '$uid', name: (m['name'] ?? 'Player').toString());
+          if (m['sharing'] == true && uid != me) showing.add(m['agora'] as int);
         }
       });
       people = found;
+      sharers = showing;
       update();
     }, onError: (_) {});
 
@@ -750,6 +767,9 @@ class _CallSession extends ChangeNotifier {
         }
       });
     }
+
+    // The ringing sound does not go on for ever
+    if (caller) Timer(const Duration(seconds: 45), ringback.stop);
 
     joining = join();
   }
@@ -826,8 +846,12 @@ class _CallSession extends ChangeNotifier {
       initialized = true;
 
       engine.registerEventHandler(RtcEngineEventHandler(
-        onJoinChannelSuccess: (connection, elapsed) => show(''),
+        onJoinChannelSuccess: (connection, elapsed) {
+          if (caller && remotes.isEmpty && !ended) ringback.play();
+          show('');
+        },
         onUserJoined: (connection, uid, elapsed) {
+          ringback.stop();
           noAnswer?.cancel();
           connectedAt ??= DateTime.now();
           remotes.add(uid);
@@ -844,12 +868,32 @@ class _CallSession extends ChangeNotifier {
           }
         },
         onError: (code, message) => show('Call error: ${code.name}'),
+        onLocalVideoStateChanged: (source, state, reason) {
+          if (source != VideoSourceType.videoSourceScreen &&
+              source != VideoSourceType.videoSourceScreenPrimary) {
+            return;
+          }
+          if (state == LocalVideoStreamState.localVideoStreamStateCapturing ||
+              state == LocalVideoStreamState.localVideoStreamStateEncoding) {
+            _setSharing(true);
+          } else if (state ==
+                  LocalVideoStreamState.localVideoStreamStateStopped ||
+              state == LocalVideoStreamState.localVideoStreamStateFailed) {
+            // Refused, or stopped from the phone's own screen-record button
+            if (sharing ||
+                state == LocalVideoStreamState.localVideoStreamStateFailed) {
+              stopShare();
+            }
+          }
+        },
       ));
 
       await engine.enableAudio();
+      // Also in a voice call, so that a shared screen can be seen
+      await engine.enableVideo();
+      if (!video) await engine.enableLocalVideo(false);
       await engine.setDefaultAudioRouteToSpeakerphone(speaker);
       if (video) {
-        await engine.enableVideo();
         await engine.startPreview();
         previewing = true;
         update();
@@ -865,7 +909,7 @@ class _CallSession extends ChangeNotifier {
           publishMicrophoneTrack: true,
           publishCameraTrack: video,
           autoSubscribeAudio: true,
-          autoSubscribeVideo: video,
+          autoSubscribeVideo: true,
         ),
       );
       // Mute may have been pressed while connecting
@@ -883,6 +927,60 @@ class _CallSession extends ChangeNotifier {
       notificationButtons: buttons,
     );
     update();
+  }
+
+  ChannelMediaOptions _publishing(bool screen) => ChannelMediaOptions(
+        publishCameraTrack: video && !screen,
+        publishScreenCaptureVideo: screen,
+        publishScreenCaptureAudio: screen,
+        publishMicrophoneTrack: true,
+        clientRoleType: ClientRoleType.clientRoleBroadcaster,
+      );
+
+  // Tells the others to show my screen, or to stop showing it
+  void _setSharing(bool on) {
+    if (sharing == on || ended) return;
+    sharing = on;
+    _callDoc(chatId)
+        .update({'members.$me.sharing': on}).catchError((_) {});
+    update();
+  }
+
+  Future<void> toggleShare() => shareAsked ? stopShare() : startShare();
+
+  Future<void> startShare() async {
+    if (!initialized || ended || shareAsked) return;
+    shareAsked = true;
+    update();
+    try {
+      // Android asks the player first
+      await engine.startScreenCapture(const ScreenCaptureParameters2(
+        captureVideo: true,
+        captureAudio: true,
+        videoParams: ScreenVideoParameters(
+          dimensions: VideoDimensions(width: 720, height: 1280),
+          frameRate: 15,
+          bitrate: 1600,
+        ),
+      ));
+      await engine.updateChannelMediaOptions(_publishing(true));
+    } catch (e) {
+      _say('Could not share the screen: $e');
+      await stopShare();
+    }
+  }
+
+  Future<void> stopShare() async {
+    if (!shareAsked) return;
+    shareAsked = false;
+    _setSharing(false);
+    update();
+    try {
+      await engine.stopScreenCapture();
+      if (!ended) await engine.updateChannelMediaOptions(_publishing(false));
+    } catch (e) {
+      debugPrint('stop sharing failed: $e');
+    }
   }
 
   void toggleSpeaker() {
@@ -912,11 +1010,13 @@ class _CallSession extends ChangeNotifier {
     noAnswer?.cancel();
     sub?.cancel();
     if (_active.value == this) _active.value = null;
+    ringback.stop();
     _callDoc(chatId)
         .update({'members.$me': FieldValue.delete()}).catchError((_) {});
     try {
       await joining;
       if (initialized) {
+        if (shareAsked) await engine.stopScreenCapture();
         await engine.leaveChannel();
         await engine.release();
       }
@@ -944,6 +1044,7 @@ class _CallScreenState extends State<_CallScreen> {
   // Made for this screen, and made again when the screen is reopened
   VideoViewController? local;
   final Map<int, VideoViewController> remotes = {};
+  final Map<int, VideoViewController> screens = {};
   Timer? clock;
   bool hidden = false; // controls hidden during a video call
 
@@ -990,6 +1091,17 @@ class _CallScreenState extends State<_CallScreen> {
         () => VideoViewController.remote(
           rtcEngine: call.engine,
           canvas: VideoCanvas(uid: uid),
+          connection: RtcConnection(channelId: call.channel),
+        ),
+      );
+
+  // A shared screen is shown whole, not cut to fit
+  VideoViewController screenView(int uid) => screens.putIfAbsent(
+        uid,
+        () => VideoViewController.remote(
+          rtcEngine: call.engine,
+          canvas: VideoCanvas(
+              uid: uid, renderMode: RenderModeType.renderModeFit),
           connection: RtcConnection(channelId: call.channel),
         ),
       );
@@ -1062,11 +1174,7 @@ class _CallScreenState extends State<_CallScreen> {
     final who = main;
     return Center(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _Pulse(
-          // Rings move until somebody answers
-          active: call.remotes.isEmpty,
-          child: _Face(who.uid, who.name, 72),
-        ),
+        _Ring(_Face(who.uid, who.name, 72)),
         const SizedBox(height: 4),
         Text(who.name,
             textAlign: TextAlign.center,
@@ -1081,6 +1189,39 @@ class _CallScreenState extends State<_CallScreen> {
   Widget stage() {
     final people = others;
     remotes.removeWhere((uid, _) => !call.remotes.contains(uid));
+    screens.removeWhere((uid, _) => !call.sharers.contains(uid));
+
+    final shown = call.sharers.where(call.remotes.contains);
+    if (shown.isNotEmpty) {
+      final uid = shown.first;
+      // Made again for the camera when the sharing is over
+      remotes.remove(uid);
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 72, 0, 128),
+          child: AgoraVideoView(
+              key: ValueKey('screen$uid'), controller: screenView(uid)),
+        ),
+      );
+    }
+    if (call.sharing) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.screen_share, size: 72, color: _blue),
+          const SizedBox(height: 16),
+          const Text('You are sharing your screen',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFF3B30),
+                foregroundColor: Colors.white),
+            onPressed: call.stopShare,
+            child: const Text('Stop sharing'),
+          ),
+        ]),
+      );
+    }
 
     if (!call.video) {
       if (people.length < 2) return alone();
@@ -1140,7 +1281,10 @@ class _CallScreenState extends State<_CallScreen> {
 
   // Name, time and the minimize button
   Widget topBar() {
-    final big = !call.video && call.remotes.length < 2;
+    final big = !call.video &&
+        call.remotes.length < 2 &&
+        call.sharers.isEmpty &&
+        !call.sharing;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       child: Row(children: [
@@ -1198,6 +1342,11 @@ class _CallScreenState extends State<_CallScreen> {
                   call.muted, call.toggleMute),
               toggle(call.speaker ? Icons.volume_up : Icons.hearing,
                   'Speaker', call.speaker, call.toggleSpeaker),
+              toggle(
+                  call.shareAsked ? Icons.stop_screen_share : Icons.screen_share,
+                  'Share',
+                  call.shareAsked,
+                  call.toggleShare),
               if (call.video) ...[
                 toggle(call.cameraOff ? Icons.videocam_off : Icons.videocam,
                     'Camera', call.cameraOff, call.toggleCamera),
@@ -1264,7 +1413,7 @@ class _Round extends StatelessWidget {
   final Color iconColor;
 
   const _Round(this.icon, this.label, this.color, this.onTap,
-      {this.size = 56, this.iconColor = Colors.white});
+      {this.size = 50, this.iconColor = Colors.white});
 
   @override
   Widget build(BuildContext context) {
@@ -1362,86 +1511,26 @@ class _Brand extends StatelessWidget {
   }
 }
 
-// Rings that spread out from a picture while the phone is calling
-class _Pulse extends StatefulWidget {
-  final bool active;
+// A still blue ring around a picture
+class _Ring extends StatelessWidget {
   final Widget child;
 
-  const _Pulse({required this.active, required this.child});
-
-  @override
-  State<_Pulse> createState() => _PulseState();
-}
-
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
-  late final AnimationController wave = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2400));
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.active) wave.repeat();
-  }
-
-  @override
-  void didUpdateWidget(_Pulse old) {
-    super.didUpdateWidget(old);
-    if (old.active == widget.active) return;
-    if (widget.active) {
-      wave.repeat();
-    } else {
-      wave.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    wave.dispose();
-    super.dispose();
-  }
+  const _Ring(this.child);
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 250,
-      height: 230,
-      child: AnimatedBuilder(
-        animation: wave,
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-                colors: [Color(0xFF00A3FF), Color(0xFF0044DD)]),
-            boxShadow: [
-              BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 34)
-            ],
-          ),
-          child: widget.child,
-        ),
-        builder: (context, child) => Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            if (widget.active)
-              for (var i = 0; i < 3; i++)
-                Builder(builder: (context) {
-                  final t = (wave.value + i / 3) % 1.0;
-                  return Container(
-                    width: 150 + 100 * t,
-                    height: 150 + 100 * t,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: _blue.withOpacity(0.55 * (1 - t)),
-                          width: 1.5),
-                    ),
-                  );
-                }),
-            child!,
-          ],
-        ),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 22),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+            colors: [Color(0xFF00A3FF), Color(0xFF0044DD)]),
+        boxShadow: [
+          BoxShadow(color: _blue.withOpacity(0.35), blurRadius: 30)
+        ],
       ),
+      child: child,
     );
   }
 }
@@ -1574,4 +1663,114 @@ class _Backdrop extends StatelessWidget {
       ]),
     );
   }
+}
+
+// ================= RINGING SOUNDS =================
+
+// The sounds are made here, so no sound file is needed
+class _Tone {
+  final String name;
+  final AudioContextAndroid context;
+  final Uint8List Function() make;
+
+  _Tone(this.name, this.context, this.make);
+
+  /// What the person being called hears.
+  _Tone.ringtone()
+      : this(
+          'ringtone',
+          const AudioContextAndroid(
+            contentType: AndroidContentType.sonification,
+            usageType: AndroidUsageType.notificationRingtone,
+            audioFocus: AndroidAudioFocus.gainTransient,
+          ),
+          () {
+            // Two quick rising phrases, then a short rest
+            const notes = [659.25, 830.61, 987.77, 1318.5];
+            return _wav(2.4, (t) {
+              if (t >= 1.44) return 0;
+              final part = t % 0.72;
+              if (part >= 0.56) return 0;
+              final i = part ~/ 0.14;
+              final since = part - i * 0.14;
+              final fade = exp(-since * 14) * min(1.0, since * 200);
+              final w = 2 * pi * notes[i] * since;
+              return (sin(w) + 0.35 * sin(2 * w)) * fade * 0.6;
+            });
+          },
+        );
+
+  /// What the caller hears while waiting.
+  _Tone.ringback()
+      : this(
+          'ringback',
+          const AudioContextAndroid(
+            contentType: AndroidContentType.sonification,
+            usageType: AndroidUsageType.voiceCommunicationSignalling,
+            // The call keeps the sound system, this only plays on top
+            audioFocus: AndroidAudioFocus.none,
+          ),
+          () => _wav(3.0, (t) {
+            if (t >= 1.0) return 0;
+            final fade = min(1.0, min(t, 1.0 - t) * 40);
+            return (sin(2 * pi * 440 * t) + sin(2 * pi * 480 * t)) *
+                fade *
+                0.18;
+          }),
+        );
+
+  AudioPlayer? _player;
+  bool _stopped = false;
+
+  Future<void> play() async {
+    if (_stopped || _player != null) return;
+    final player = _player = AudioPlayer();
+    try {
+      final file = File('${Directory.systemTemp.path}/call_$name.wav');
+      await file.writeAsBytes(make());
+      await player.setAudioContext(AudioContext(android: context));
+      await player.setReleaseMode(ReleaseMode.loop);
+      if (!_stopped) await player.play(DeviceFileSource(file.path));
+      // Stopped while it was starting
+      if (_stopped) await player.stop();
+    } catch (e) {
+      debugPrint('ring sound failed: $e');
+    }
+  }
+
+  void stop() {
+    if (_stopped) return;
+    _stopped = true;
+    _player?.dispose().catchError((_) {});
+  }
+}
+
+// A mono WAV file of [seconds], with the loudness at each moment from [at]
+Uint8List _wav(double seconds, double Function(double t) at) {
+  const rate = 16000;
+  final count = (rate * seconds).round();
+  final data = ByteData(44 + count * 2);
+  void text(int offset, String value) {
+    for (var i = 0; i < value.length; i++) {
+      data.setUint8(offset + i, value.codeUnitAt(i));
+    }
+  }
+
+  text(0, 'RIFF');
+  data.setUint32(4, 36 + count * 2, Endian.little);
+  text(8, 'WAVEfmt ');
+  data.setUint32(16, 16, Endian.little);
+  data.setUint16(20, 1, Endian.little); // plain samples
+  data.setUint16(22, 1, Endian.little); // one channel
+  data.setUint32(24, rate, Endian.little);
+  data.setUint32(28, rate * 2, Endian.little);
+  data.setUint16(32, 2, Endian.little);
+  data.setUint16(34, 16, Endian.little);
+  text(36, 'data');
+  data.setUint32(40, count * 2, Endian.little);
+  for (var i = 0; i < count; i++) {
+    final v = (at(i / rate).clamp(-1.0, 1.0) * 32767).round();
+    data.setInt16(44 + i * 2, v, Endian.little);
+  }
+  return data.buffer.asUint8List();
 }
