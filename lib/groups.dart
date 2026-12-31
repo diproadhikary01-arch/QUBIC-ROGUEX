@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'main.dart';
 import 'call.dart';
+import 'drafts.dart';
 import 'player_details.dart';
 import 'leaderboard.dart' show adminStream;
 
@@ -216,6 +217,7 @@ class PrivateTab extends StatelessWidget {
     return Stack(children: [
       Column(children: [
         const Header('Private', 'Your private groups'),
+        const InboxCalls(groups: true),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
           child: Row(children: [
@@ -367,6 +369,23 @@ class PrivateTab extends StatelessWidget {
                                             fontWeight: FontWeight.w600,
                                             letterSpacing: 0.5)),
                                   ]),
+                                  if (isMember)
+                                    ValueListenableBuilder<Map<String, String>>(
+                                      valueListenable: drafts,
+                                      builder: (context, _, __) {
+                                        final draft = draftOf('groups/${d.id}')
+                                            .replaceAll('\n', ' ');
+                                        if (draft.isEmpty) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        return Text('Draft: $draft',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                color: Colors.redAccent,
+                                                fontSize: 12));
+                                      },
+                                    ),
                                 ]),
                           ),
                           Icon(
