@@ -795,9 +795,100 @@ class _ChatViewState extends State<ChatView> {
     return mentioned;
   }
 
+  // ================= @ SUGGESTIONS =================
+
+  // The players of this chat, read the first time "@" is typed
+  Future<List<String>>? _people;
+
+  Future<List<String>> _loadPeople() async {
+    Set<String>? ids; // null = everyone, for General Chat
+    if (widget.chatId.startsWith('groups/')) {
+      final group =
+          await db.collection('groups').doc(widget.chatId.substring(7)).get();
+      ids = {for (final id in (group.data()?['members'] as List?) ?? []) '$id'};
+    } else if (isDirect) {
+      ids = widget.chatId.split('_').toSet();
+    }
+    final users = await db.collection('users').get();
+    return [
+      for (final d in users.docs)
+        if (d.id != auth.currentUser?.uid && (ids == null || ids.contains(d.id)))
+          (d.data()['name'] ?? '').toString().trim()
+    ]..removeWhere((name) => name.isEmpty);
+  }
+
+  // The "@..." being typed just before the cursor
+  RegExpMatch? _typingMention(TextEditingValue value) {
+    final cursor = value.selection.baseOffset;
+    if (cursor < 0 || cursor > value.text.length) return null;
+    return RegExp(r'(?:^|\s)@([^\s@]*)$')
+        .firstMatch(value.text.substring(0, cursor));
+  }
+
+  void _pickMention(String name) {
+    final value = ctrl.value;
+    final match = _typingMention(value);
+    if (match == null) return;
+    final cursor = value.selection.baseOffset;
+    final start = cursor - match.group(1)!.length - 1; // the "@"
+    final insert = '@${name.replaceAll(RegExp(r'\s+'), '_')} ';
+    ctrl.value = TextEditingValue(
+      text: value.text.replaceRange(start, cursor, insert),
+      selection: TextSelection.collapsed(offset: start + insert.length),
+    );
+  }
+
+  Widget mentionList() {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: ctrl,
+      builder: (context, value, _) {
+        final match = _typingMention(value);
+        if (match == null || recording) return const SizedBox.shrink();
+        final typed = match.group(1)!.toLowerCase().replaceAll('_', ' ');
+        return FutureBuilder<List<String>>(
+          future: _people ??= _loadPeople(),
+          builder: (context, s) {
+            final names = [
+              for (final name in s.data ?? const <String>[])
+                if (name.toLowerCase().contains(typed)) name
+            ];
+            if (names.isEmpty) return const SizedBox.shrink();
+            return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              constraints: const BoxConstraints(maxHeight: 160),
+              decoration: BoxDecoration(
+                color: kCard,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: kBlue.withOpacity(0.5)),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final name in names)
+                      ListTile(
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        leading: const Icon(Icons.alternate_email,
+                            color: kBlue, size: 18),
+                        title: Text(name),
+                        onTap: () => _pickMention(name),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   // ================= SEND MESSAGE =================
 
-  Future<void> sendMsg({
+  Future<bool> sendMsg({
     String text = '',
     String type = 'text',
     String url = '',
@@ -806,7 +897,7 @@ class _ChatViewState extends State<ChatView> {
     int seconds = 0,
   }) async {
     final u = auth.currentUser;
-    if (u == null) return;
+    if (u == null) return false;
 
     try {
       final mentions = text.isEmpty
@@ -832,12 +923,14 @@ class _ChatViewState extends State<ChatView> {
       if (mounted && identical(replyTo, reply)) {
         setState(() => replyTo = null);
       }
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Message failed: $e')),
       );
+      return false;
     }
   }
 
@@ -849,9 +942,10 @@ class _ChatViewState extends State<ChatView> {
     setState(() => sending = true);
 
     try {
-      await sendMsg(text: t);
+      final sent = await sendMsg(text: t);
 
-      if (mounted) {
+      // A message that failed stays in the box
+      if (sent && mounted) {
         ctrl.clear();
         signals.stopTyping();
       }
@@ -1765,6 +1859,8 @@ class _ChatViewState extends State<ChatView> {
                   ],
                 ),
               ),
+
+            mentionList(),
 
             // ================= KEYBOARD SAFE MESSAGE INPUT =================
 
