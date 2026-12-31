@@ -37,6 +37,7 @@ final Set<String> _watched = {};
 final Set<String> _rung = {};
 bool _starting = false;
 bool _screenOpen = false;
+bool _askedBattery = false;
 Future<void>? _closing; // the last call, while it is shutting down
 
 /// The call this phone is in now.
@@ -105,6 +106,8 @@ void _fromNotification(Object data) {
   if (data == 'mute') call.toggleMute();
   if (data == 'end') call.end();
   if (data == 'open') _openScreen();
+  // Swiped away: put it back, the buttons are needed
+  if (data == 'dismissed') call.restoreNotice();
 }
 
 /// Rings for private and group calls while the app is open.
@@ -312,6 +315,7 @@ Future<void> startCall(String chatId, String title, bool video) async {
     }
     // Without this the call still works, only the notification is hidden
     await Permission.notification.request();
+    await _allowBackground();
 
     var channel = '';
     var isVideo = video;
@@ -363,6 +367,20 @@ Future<void> startCall(String chatId, String title, bool video) async {
     _say('Could not start the call: $e');
   } finally {
     _starting = false;
+  }
+}
+
+// Samsung and others close apps in the background, for example when a game
+// starts. This asks once to leave the call alone.
+Future<void> _allowBackground() async {
+  if (_askedBattery) return;
+  _askedBattery = true;
+  try {
+    if (!await FlutterForegroundTask.isIgnoringBatteryOptimizations) {
+      await FlutterForegroundTask.requestIgnoreBatteryOptimization();
+    }
+  } catch (e) {
+    debugPrint('battery request failed: $e');
   }
 }
 
@@ -551,9 +569,12 @@ class _CallBannerState extends State<CallBanner> {
   }
 }
 
-/// Running private calls, shown at the top of the Inbox.
+/// Running private calls for the Inbox, or with [groups] the running calls
+/// of my private groups for the Private tab.
 class InboxCalls extends StatefulWidget {
-  const InboxCalls({super.key});
+  final bool groups;
+
+  const InboxCalls({this.groups = false, super.key});
 
   @override
   State<InboxCalls> createState() => _InboxCallsState();
@@ -583,10 +604,15 @@ class _InboxCallsState extends State<InboxCalls> {
       builder: (context, _) {
         return Column(mainAxisSize: MainAxisSize.min, children: [
           for (final e in _calls.value.entries)
-            if (_isDirect(e.key) && _isLive(e.value))
+            if ((widget.groups
+                    ? e.key.startsWith('groups/')
+                    : _isDirect(e.key)) &&
+                _isLive(e.value))
               _JoinBar(
                 e.key,
-                (e.value['by'] == _me ? e.value['title'] : e.value['byName'])
+                (widget.groups || e.value['by'] == _me
+                            ? e.value['title']
+                            : e.value['byName'])
                         ?.toString() ??
                     'Player',
                 e.value,
@@ -694,6 +720,11 @@ class _CallTask extends TaskHandler {
   void onNotificationPressed() {
     FlutterForegroundTask.sendDataToMain('open');
   }
+
+  @override
+  void onNotificationDismissed() {
+    FlutterForegroundTask.sendDataToMain('dismissed');
+  }
 }
 
 class _CallSession extends ChangeNotifier {
@@ -725,6 +756,8 @@ class _CallSession extends ChangeNotifier {
   StreamSubscription<dynamic>? sub;
   Timer? heartbeat;
   Timer? noAnswer;
+  Timer? lost; // waiting for a dropped connection to come back
+  AppLifecycleListener? life;
   Future<void>? joining;
   Future<void>? ending;
 
@@ -786,7 +819,26 @@ class _CallSession extends ChangeNotifier {
     // The ringing sound does not go on for ever
     if (caller) Timer(const Duration(seconds: 45), ringback.stop);
 
+    // Back in the app: the notification may have been removed meanwhile
+    life = AppLifecycleListener(onResume: restoreNotice);
+
     joining = join();
+  }
+
+  Future<void> restoreNotice() async {
+    if (ended) return;
+    try {
+      if (await FlutterForegroundTask.isRunningService) {
+        await FlutterForegroundTask.updateService(
+          notificationText: noticeText,
+          notificationButtons: buttons,
+        );
+      } else {
+        await showNotice();
+      }
+    } catch (e) {
+      debugPrint('call notification failed: $e');
+    }
   }
 
   void update() {
@@ -868,6 +920,7 @@ class _CallSession extends ChangeNotifier {
         onUserJoined: (connection, uid, elapsed) {
           ringback.stop();
           noAnswer?.cancel();
+          lost?.cancel();
           connectedAt ??= DateTime.now();
           remotes.add(uid);
           update();
@@ -875,7 +928,17 @@ class _CallSession extends ChangeNotifier {
         onUserOffline: (connection, uid, reason) {
           remotes.remove(uid);
           update();
-          if (remotes.isEmpty && _isDirect(chatId)) end();
+          if (remotes.isNotEmpty || !_isDirect(chatId)) return;
+          // Hung up: end now. Connection lost (a game opening, weak
+          // internet): wait for the other phone to come back.
+          if (reason == UserOfflineReasonType.userOfflineQuit) {
+            end();
+          } else {
+            lost?.cancel();
+            lost = Timer(const Duration(seconds: 60), () {
+              if (remotes.isEmpty) end();
+            });
+          }
         },
         onConnectionStateChanged: (connection, state, reason) {
           if (state == ConnectionStateType.connectionStateFailed) {
@@ -1053,6 +1116,8 @@ class _CallSession extends ChangeNotifier {
   Future<void> _shutDown() async {
     heartbeat?.cancel();
     noAnswer?.cancel();
+    lost?.cancel();
+    life?.dispose();
     sub?.cancel();
     if (_active.value == this) _active.value = null;
     ringback.stop();
