@@ -329,7 +329,8 @@ export default {
       const users = (await get('users?pageSize=300')).documents ?? [];
       const type = str(msg, 'type');
       const body = (str(msg, 'text') ||
-        (type === 'image' ? 'Sent a photo' : type === 'video' ? 'Sent a video' : 'Sent a file')
+        (type === 'image' ? 'Sent a photo' : type === 'video' ? 'Sent a video'
+          : type === 'audio' ? 'Sent a voice message' : 'Sent a file')
       ).slice(0, 200);
       const mentions = list(msg, 'mentions');
 
