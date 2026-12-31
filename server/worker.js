@@ -334,6 +334,11 @@ export default {
       ).slice(0, 200);
       const mentions = list(msg, 'mentions');
 
+      // The start of a call rings the phone instead of showing a message
+      const text = str(msg, 'text') || '';
+      const video = text.startsWith('📹 Video call started');
+      const isCall = video || text.startsWith('📞 Voice call started');
+
       let sent = 0;
       await Promise.all(users.map(async (user) => {
         const id = user.name.split('/').pop();
@@ -347,14 +352,23 @@ export default {
             method: 'POST',
             headers: { ...auth, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              message: {
-                token,
-                notification: { title, body },
-                android: {
-                  priority: 'HIGH',
-                  notification: { channel_id: 'msgs_tung', sound: 'msg_sound' },
+              message: isCall
+                ? {
+                  token,
+                  data: {
+                    kind: 'call',
+                    title: `${str(msg, 'name')} • ${video ? 'Video' : 'Voice'} call`,
+                  },
+                  android: { priority: 'HIGH', ttl: '45s' },
+                }
+                : {
+                  token,
+                  notification: { title, body },
+                  android: {
+                    priority: 'HIGH',
+                    notification: { channel_id: 'msgs_tung', sound: 'msg_sound' },
+                  },
                 },
-              },
             }),
           });
         if (r.ok) sent++;
