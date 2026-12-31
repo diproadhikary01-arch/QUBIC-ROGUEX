@@ -96,7 +96,8 @@ Future<void> _show(String title, String body) {
 }
 
 void _listen(String key, Query<Map<String, dynamic>> q, String label) {
-  final me = FirebaseAuth.instance.currentUser!.uid;
+  final me = FirebaseAuth.instance.currentUser?.uid;
+  if (me == null) return; // signed out meanwhile
   _subs.add(q.snapshots().listen((s) {
     if (_primed[key] != true) {
       _primed[key] = true; // skip old messages from the first load
@@ -181,7 +182,15 @@ Future<void> startNotifications() async {
   }));
 
   // Private chats with other users
-  final users = await db.collection('users').get();
+  final QuerySnapshot<Map<String, dynamic>> users;
+  try {
+    users = await db.collection('users').get();
+  } catch (e) {
+    debugPrint('user list failed: $e');
+    return;
+  }
+  // The player may have signed out while this was loading
+  if (FirebaseAuth.instance.currentUser?.uid != u.uid) return;
   for (final o in users.docs) {
     if (o.id == u.uid) continue;
     final ids = [u.uid, o.id]..sort();
