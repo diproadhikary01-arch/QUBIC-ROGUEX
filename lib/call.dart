@@ -322,7 +322,9 @@ Future<void> startCall(String chatId, String title, bool video) async {
         channel = data!['channel'].toString();
         isVideo = data['video'] == true;
         created = false;
-        tx.update(ref, {'members.$_me': mine});
+        tx.update(ref, {
+          'members.$_me': {...mine, 'camera': isVideo}
+        });
       } else {
         // A random name, so outsiders cannot guess the channel
         channel = FirebaseFirestore.instance.collection('calls').doc().id;
@@ -335,7 +337,9 @@ Future<void> startCall(String chatId, String title, bool video) async {
           'byName': _myName,
           'title': title,
           'startedAt': FieldValue.serverTimestamp(),
-          'members': {_me: mine},
+          'members': {
+            _me: {...mine, 'camera': video}
+          },
         });
       }
     });
@@ -727,12 +731,17 @@ class _CallSession extends ChangeNotifier {
   bool initialized = false;
   bool previewing = false;
   bool muted = false;
-  bool cameraOff = false;
+  late bool cameraOn = video; // my own camera
+  bool cameraBusy = false;
+  Set<int> cameras = {}; // whose cameras are on
   late bool speaker = video;
   String status = 'Connecting...';
   DateTime? connectedAt;
 
   bool get ended => ending != null;
+
+  /// Video layout as soon as any camera is on, also in a voice call.
+  bool get videoMode => cameraOn || remotes.any(cameras.contains);
 
   void start() {
     final ref = _callDoc(chatId);
@@ -746,15 +755,21 @@ class _CallSession extends ChangeNotifier {
       if (members is! Map) return;
       final found = <int, ({String uid, String name})>{};
       final showing = <int>{};
+      final filming = <int>{};
       members.forEach((uid, m) {
         if (m is Map && m['agora'] is int) {
           found[m['agora'] as int] =
               (uid: '$uid', name: (m['name'] ?? 'Player').toString());
           if (m['sharing'] == true && uid != me) showing.add(m['agora'] as int);
+          // An older app does not say, so go by how the call was started
+          if (uid != me && (m['camera'] ?? video) == true) {
+            filming.add(m['agora'] as int);
+          }
         }
       });
       people = found;
       sharers = showing;
+      cameras = filming;
       update();
     }, onError: (_) {});
 
@@ -789,7 +804,7 @@ class _CallSession extends ChangeNotifier {
       ];
 
   String get noticeText =>
-      '${video ? 'Video' : 'Voice'} call${muted ? '  •  Muted' : ''}';
+      '${cameraOn ? 'Video' : 'Voice'} call${muted ? '  •  Muted' : ''}';
 
   // Keeps the microphone working while another app is open
   Future<void> showNotice() async {
@@ -798,7 +813,7 @@ class _CallSession extends ChangeNotifier {
         serviceId: 700,
         serviceTypes: [
           ForegroundServiceTypes.microphone,
-          if (video) ForegroundServiceTypes.camera,
+          if (cameraOn) ForegroundServiceTypes.camera,
         ],
         notificationTitle: title,
         notificationText: noticeText,
@@ -893,7 +908,7 @@ class _CallSession extends ChangeNotifier {
       await engine.enableVideo();
       if (!video) await engine.enableLocalVideo(false);
       await engine.setDefaultAudioRouteToSpeakerphone(speaker);
-      if (video) {
+      if (cameraOn) {
         await engine.startPreview();
         previewing = true;
         update();
@@ -907,7 +922,7 @@ class _CallSession extends ChangeNotifier {
         options: ChannelMediaOptions(
           clientRoleType: ClientRoleType.clientRoleBroadcaster,
           publishMicrophoneTrack: true,
-          publishCameraTrack: video,
+          publishCameraTrack: cameraOn,
           autoSubscribeAudio: true,
           autoSubscribeVideo: true,
         ),
@@ -930,7 +945,7 @@ class _CallSession extends ChangeNotifier {
   }
 
   ChannelMediaOptions _publishing(bool screen) => ChannelMediaOptions(
-        publishCameraTrack: video && !screen,
+        publishCameraTrack: cameraOn && !screen,
         publishScreenCaptureVideo: screen,
         publishScreenCaptureAudio: screen,
         publishMicrophoneTrack: true,
@@ -990,11 +1005,41 @@ class _CallSession extends ChangeNotifier {
     update();
   }
 
-  void toggleCamera() {
-    if (!initialized) return;
-    cameraOff = !cameraOff;
-    engine.muteLocalVideoStream(cameraOff);
-    update();
+  // Also turns a voice call into a video call
+  Future<void> toggleCamera() async {
+    if (!initialized || ended || cameraBusy) return;
+    cameraBusy = true;
+    try {
+      if (!cameraOn) {
+        if (!(await Permission.camera.request()).isGranted) {
+          _say('Allow the camera to turn on video');
+          return;
+        }
+        cameraOn = true;
+        // The notification has to say that the camera is in use now
+        await FlutterForegroundTask.stopService();
+        await showNotice();
+        await engine.enableLocalVideo(true);
+        await engine.startPreview();
+        previewing = true;
+        speaker = true;
+        await engine.setEnableSpeakerphone(true);
+      } else {
+        cameraOn = false;
+        previewing = false;
+        await engine.stopPreview();
+        await engine.enableLocalVideo(false);
+      }
+      if (ended) return;
+      await engine.updateChannelMediaOptions(_publishing(shareAsked));
+      _callDoc(chatId)
+          .update({'members.$me.camera': cameraOn}).catchError((_) {});
+    } catch (e) {
+      _say('Camera problem: $e');
+    } finally {
+      cameraBusy = false;
+      update();
+    }
   }
 
   Future<void> end() {
@@ -1107,7 +1152,7 @@ class _CallScreenState extends State<_CallScreen> {
       );
 
   VideoViewController? get localView {
-    if (!call.previewing || call.cameraOff) {
+    if (!call.previewing || !call.cameraOn) {
       local = null;
       return null;
     }
@@ -1223,17 +1268,22 @@ class _CallScreenState extends State<_CallScreen> {
       );
     }
 
-    if (!call.video) {
+    // A camera that was turned off leaves no picture behind
+    remotes.removeWhere((uid, _) => !call.cameras.contains(uid));
+
+    if (!call.videoMode) {
       if (people.length < 2) return alone();
     } else if (_isDirect(call.chatId)) {
       // The other person fills the screen, I am in a corner
       final mine = localView;
+      final theirs =
+          people.isNotEmpty && call.cameras.contains(people.first.agora);
       return Stack(fit: StackFit.expand, children: [
-        if (people.isNotEmpty)
+        if (theirs)
           AgoraVideoView(
               key: ValueKey(people.first.agora),
               controller: remoteView(people.first.agora))
-        else if (mine != null)
+        else if (people.isEmpty && mine != null)
           AgoraVideoView(controller: mine)
         else
           alone(),
@@ -1262,9 +1312,10 @@ class _CallScreenState extends State<_CallScreen> {
     }
 
     final tiles = [
-      tile(call.me, 'You', call.video ? localView : null),
+      tile(call.me, 'You', localView),
       for (final p in people)
-        tile(p.uid, p.name, call.video ? remoteView(p.agora) : null),
+        tile(p.uid, p.name,
+            call.cameras.contains(p.agora) ? remoteView(p.agora) : null),
     ];
     return SafeArea(
       child: GridView.count(
@@ -1281,7 +1332,7 @@ class _CallScreenState extends State<_CallScreen> {
 
   // Name, time and the minimize button
   Widget topBar() {
-    final big = !call.video &&
+    final big = !call.videoMode &&
         call.remotes.length < 2 &&
         call.sharers.isEmpty &&
         !call.sharing;
@@ -1347,9 +1398,9 @@ class _CallScreenState extends State<_CallScreen> {
                   'Share',
                   call.shareAsked,
                   call.toggleShare),
-              if (call.video) ...[
-                toggle(call.cameraOff ? Icons.videocam_off : Icons.videocam,
-                    'Camera', call.cameraOff, call.toggleCamera),
+              toggle(call.cameraOn ? Icons.videocam : Icons.videocam_off,
+                  'Camera', call.cameraOn, call.toggleCamera),
+              if (call.cameraOn) ...[
                 toggle(Icons.cameraswitch, 'Flip', false, () {
                   if (call.initialized) call.engine.switchCamera();
                 }),
@@ -1368,7 +1419,7 @@ class _CallScreenState extends State<_CallScreen> {
       animation: call,
       builder: (context, _) {
         // A tap on the video hides the buttons, another tap shows them
-        final canHide = call.video && call.remotes.isNotEmpty;
+        final canHide = call.videoMode && call.remotes.isNotEmpty;
         final visible = !hidden || !canHide;
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.light,
