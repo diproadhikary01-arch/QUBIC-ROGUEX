@@ -86,7 +86,7 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           P=com.dexterous.flutterlocalnotifications
 
-          for n in RECEIVE_BOOT_COMPLETED USE_EXACT_ALARM SCHEDULE_EXACT_ALARM VIBRATE REQUEST_IGNORE_BATTERY_OPTIMIZATIONS WAKE_LOCK; do
+          for n in RECEIVE_BOOT_COMPLETED USE_EXACT_ALARM SCHEDULE_EXACT_ALARM VIBRATE REQUEST_IGNORE_BATTERY_OPTIMIZATIONS WAKE_LOCK USE_FULL_SCREEN_INTENT; do
             sed -i "0,/<application/s//<uses-permission android:name=\"android.permission.$n\"\/>\n    <application/" "$M"
           done
 
