@@ -606,9 +606,16 @@ class MembersPage extends StatelessWidget {
       ),
     );
     if (yes == true) {
-      await action();
-      if (context.mounted) {
-        Navigator.of(context).popUntil((r) => r.isFirst);
+      try {
+        await action();
+        if (context.mounted) {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('Failed: $e')));
+        }
       }
     }
   }
@@ -692,6 +699,7 @@ class MembersPage extends StatelessWidget {
 Future<void> createGroupDialog(BuildContext context) async {
   final me = FirebaseAuth.instance.currentUser!.uid;
   final nameCtrl = TextEditingController();
+  var creating = false;
   final users = await _fs.collection('users').get();
   final others = users.docs.where((u) => u.id != me).toList();
   final picked = <String>{};
@@ -731,14 +739,23 @@ Future<void> createGroupDialog(BuildContext context) async {
           FilledButton(
             onPressed: () async {
               final n = nameCtrl.text.trim();
-              if (n.isEmpty) return;
-              await _fs.collection('groups').add({
-                'name': n,
-                'admin': me,
-                'members': [me, ...picked],
-                'time': FieldValue.serverTimestamp(),
-              });
-              if (ctx.mounted) Navigator.pop(ctx);
+              if (n.isEmpty || creating) return;
+              creating = true; // a second tap must not make a second group
+              try {
+                await _fs.collection('groups').add({
+                  'name': n,
+                  'admin': me,
+                  'members': [me, ...picked],
+                  'time': FieldValue.serverTimestamp(),
+                });
+                if (ctx.mounted) Navigator.pop(ctx);
+              } catch (e) {
+                creating = false;
+                if (ctx.mounted) {
+                  ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+          SnackBar(content: Text('Could not create the group: $e')));
+                }
+              }
             },
             child: const Text('Create'),
           ),
