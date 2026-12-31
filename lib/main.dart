@@ -748,7 +748,8 @@ class _ChatViewState extends State<ChatView> {
   Future<List<String>> findMentionedUsers(String text) async {
     final currentUid = auth.currentUser?.uid;
 
-    if (currentUid == null || text.isEmpty) return [];
+    // No '@' means no mention, so do not load the whole user list
+    if (currentUid == null || !text.contains('@')) return [];
 
     final users = await db.collection('users').get();
 
