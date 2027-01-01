@@ -193,6 +193,11 @@ Future<void> _ring(String chatId, Map<String, dynamic> d) async {
     barrierDismissible: false,
     builder: (_) => _Ringing(chatId, by, title, d['video'] == true),
   );
+  if (accepted == false && _isDirect(chatId)) {
+    // Tell the caller, so the call ends on that phone too
+    _callDoc(chatId)
+        .update({'declined': d['channel']}).catchError((_) {});
+  }
   if (accepted == true) {
     await startCall(chatId, title, d['video'] == true);
   }
@@ -792,7 +797,16 @@ class _CallSession extends ChangeNotifier {
     });
 
     sub = ref.snapshots().listen((s) {
-      final members = s.data()?['members'];
+      final data = s.data();
+      if (_isDirect(chatId) &&
+          remotes.isEmpty &&
+          data?['declined'] != null &&
+          data?['declined'] == data?['channel']) {
+        _say('Call declined');
+        end();
+        return;
+      }
+      final members = data?['members'];
       if (members is! Map) return;
       final found = <int, ({String uid, String name})>{};
       final showing = <int>{};
