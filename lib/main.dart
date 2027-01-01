@@ -29,6 +29,7 @@ import 'schedule.dart';
 import 'poll.dart';
 import 'voice.dart';
 import 'drafts.dart';
+import 'message_menu.dart';
 import 'inbox_feed.dart';
 import 'inbox.dart';
 
@@ -699,10 +700,25 @@ class _ChatViewState extends State<ChatView> {
   bool get isDirect =>
       widget.chatId != 'squad_room' && !widget.chatId.startsWith('groups/');
 
+  Set<String> hidden = {};
+  StreamSubscription? hiddenSub;
+
   @override
   void initState() {
     super.initState();
     signals = ChatSignals(msgs.parent!);
+    // Messages that I removed only for myself
+    final uid = auth.currentUser?.uid;
+    if (uid != null) {
+      hiddenSub = FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .snapshots()
+          .listen((d) {
+        final ids = Set<String>.from(d.data()?['hidden'] ?? const []);
+        if (mounted) setState(() => hidden = ids);
+      });
+    }
     _restoreDraft();
     // In General Chat only admins can pin
     if (widget.chatId == 'squad_room') {
@@ -1341,68 +1357,82 @@ class _ChatViewState extends State<ChatView> {
   // ================= MESSAGE MENU =================
 
   void messageMenu(String id, Map<String, dynamic> m, bool mine) {
+    if (m['deleted'] == true) return;
     final isText = (m['type'] ?? 'text') == 'text';
     final ref = msgs.doc(id);
 
-    const emojis = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+    void fail(String what, Object e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$what failed: $e')));
+    }
 
-    showModalBottomSheet(
+    showMessageActions(
+      context,
+      mine: mine,
+      isText: isText,
+      text: (m['text'] ?? '').toString(),
+      onReact: (e) => react(id, e),
+      onReply: () => startReply(id, m),
+      onForward: () => forwardMessage(context, m),
+      onPin: canPin
+          ? () => signals.pin(id).catchError((e) => fail('Pin', e))
+          : null,
+      onEdit: mine && isText ? () => editMessage(ref, m) : null,
+      onDelete: () => askDelete(id, m, mine),
+    );
+  }
+
+  Future<void> askDelete(String id, Map<String, dynamic> m, bool mine) async {
+    final choice = await showDialog<String>(
       context: context,
-      backgroundColor: kCard,
-      builder: (_) {
-        return SafeArea(
-          child: Wrap(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: emojis.map((emoji) {
-                    return GestureDetector(
-                      onTap: () {
-                        Navigator.pop(context);
-                        react(id, emoji);
-                      },
-                      child: Text(
-                        emoji,
-                        style: const TextStyle(fontSize: 30),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.reply, color: kBlue),
-                title: const Text('Reply'),
-                onTap: () {
-                  Navigator.pop(context);
-                  startReply(id, m);
-                },
-              ),
-              if (canPin)
-                ListTile(
-                  leading: const Icon(Icons.push_pin, color: kBlue),
-                  title: const Text('Pin message'),
-                  onTap: () async {
-                    Navigator.pop(context);
-                    try {
-                      await signals.pin(id);
-                    } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Pin failed: $e')),
-                        );
-                      }
-                    }
-                  },
-                ),
-              if (mine && isText)
-                ListTile(
-                  leading: const Icon(Icons.edit, color: kBlue),
-                  title: const Text('Edit'),
-                  onTap: () {
-                    Navigator.pop(context);
+      builder: (d) => SimpleDialog(
+        title: const Text('Delete message'),
+        children: [
+          if (mine)
+            SimpleDialogOption(
+              padding: const EdgeInsets.all(20),
+              onPressed: () => Navigator.pop(d, 'unsend'),
+              child: const Text('Unsend (remove for everyone)'),
+            ),
+          SimpleDialogOption(
+            padding: const EdgeInsets.all(20),
+            onPressed: () => Navigator.pop(d, 'me'),
+            child: const Text('Remove for you (others can still see it)'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    try {
+      if (choice == 'unsend') {
+        // The message stays as a short "unsent" line
+        await msgs.doc(id).set({
+          'uid': m['uid'],
+          'name': m['name'],
+          'time': m['time'],
+          'type': 'text',
+          'text': 'Unsent a message',
+          'deleted': true,
+        });
+      } else {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(auth.currentUser!.uid)
+            .set({
+          'hidden': FieldValue.arrayUnion([id]),
+        }, SetOptions(merge: true));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Delete failed: $e')));
+      }
+    }
+  }
 
+  void editMessage(DocumentReference<Map<String, dynamic>> ref,
+      Map<String, dynamic> m) {
                     final c = TextEditingController(
                       text: (m['text'] ?? '').toString(),
                     );
@@ -1461,106 +1491,6 @@ class _ChatViewState extends State<ChatView> {
                         );
                       },
                     ).whenComplete(c.dispose);
-                  },
-                ),
-              if (mine)
-                ListTile(
-                  leading: const Icon(Icons.delete, color: Colors.redAccent),
-                  title: const Text('Unsend (delete for everyone)'),
-                  onTap: () {
-                    Navigator.pop(context);
-
-                    showDialog(
-                      context: context,
-                      builder: (dialogContext) {
-                        return AlertDialog(
-                          title: const Text('Delete this message?'),
-                          content: const Text(
-                            'It will be removed for everyone.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () {
-                                Navigator.pop(dialogContext);
-                              },
-                              child: const Text('Cancel'),
-                            ),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.redAccent,
-                              ),
-                              onPressed: () async {
-                                try {
-                                  await ref.delete();
-
-                                  if (dialogContext.mounted) {
-                                    Navigator.pop(dialogContext);
-                                  }
-                                } catch (e) {
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(
-                                      SnackBar(
-                                          content: Text('Delete failed: $e')),
-                                    );
-                                  }
-                                }
-                              },
-                              child: const Text('Delete'),
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ================= REACTIONS ROW =================
-
-  Widget reactionsRow(Map<String, dynamic> m) {
-    final reactions = Map<String, dynamic>.from(
-      (m['reactions'] as Map?) ?? {},
-    );
-
-    if (reactions.isEmpty) return const SizedBox.shrink();
-
-    final counts = <String, int>{};
-
-    for (final emoji in reactions.values) {
-      final e = emoji.toString();
-      counts[e] = (counts[e] ?? 0) + 1;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 5),
-      child: Wrap(
-        spacing: 5,
-        runSpacing: 4,
-        children: counts.entries.map((e) {
-          return Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 3,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.black38,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: Text(
-              '${e.key} ${e.value}',
-              style: const TextStyle(fontSize: 12),
-            ),
-          );
-        }).toList(),
-      ),
-    );
   }
 
   // ================= CHAT UI =================
@@ -1599,7 +1529,9 @@ class _ChatViewState extends State<ChatView> {
                     );
                   }
 
-                  final docs = snapshot.data!.docs;
+                  final docs = snapshot.data!.docs
+                      .where((d) => !hidden.contains(d.id))
+                      .toList();
 
                   if (docs.isEmpty) {
                     return const Center(
@@ -1664,7 +1596,15 @@ class _ChatViewState extends State<ChatView> {
                             onLongPress: () {
                               messageMenu(docs[i].id, m, mine);
                             },
-                            child: Container(
+                            child: Stack(children: [
+                              Padding(
+                                padding: EdgeInsets.only(
+                                    bottom: (m['reactions'] as Map?)
+                                                ?.isNotEmpty ==
+                                            true
+                                        ? 14
+                                        : 0),
+                                child: Container(
                               margin: const EdgeInsets.symmetric(vertical: 3),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -1741,7 +1681,17 @@ class _ChatViewState extends State<ChatView> {
                                       (quote['name'] ?? '').toString(),
                                       quoteText,
                                     ),
-                                  content(m),
+                                  if (m['deleted'] == true)
+                                    Text(
+                                      mine
+                                          ? 'You unsent a message'
+                                          : '${m['name'] ?? 'Player'} unsent a message',
+                                      style: const TextStyle(
+                                          fontStyle: FontStyle.italic,
+                                          color: Colors.white60),
+                                    )
+                                  else
+                                    content(m),
                                   if (m['edited'] == true)
                                     const Padding(
                                       padding: EdgeInsets.only(top: 4),
@@ -1754,10 +1704,16 @@ class _ChatViewState extends State<ChatView> {
                                         ),
                                       ),
                                     ),
-                                  reactionsRow(m),
                                 ],
                               ),
                             ),
+                              ),
+                              if ((m['reactions'] as Map?)?.isNotEmpty == true)
+                                Positioned(
+                                    right: 8,
+                                    bottom: 0,
+                                    child: ReactionBadge(m)),
+                            ]),
                           ),
                         ),
                       );
@@ -1965,6 +1921,7 @@ class _ChatViewState extends State<ChatView> {
   @override
   void dispose() {
     adminSub?.cancel();
+    hiddenSub?.cancel();
     signals.dispose();
     ctrl.dispose();
     super.dispose();
