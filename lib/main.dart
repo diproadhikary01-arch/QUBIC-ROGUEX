@@ -1602,9 +1602,7 @@ class _ChatViewState extends State<ChatView> {
                     );
                   }
 
-                  final docs = snapshot.data!.docs
-                      .where((d) => !isCallNote(d.data()))
-                      .toList();
+                  final docs = snapshot.data!.docs;
 
                   if (docs.isEmpty) {
                     return const Center(
@@ -1655,7 +1653,7 @@ class _ChatViewState extends State<ChatView> {
                                 : (quote['text'] ?? '').toString();
                       }
 
-                      final bubble = SwipeToReply(
+                      final Widget bubble = isCallNote(m) ? CallNote(m) : SwipeToReply(
                         key: ValueKey(docs[i].id),
                         mine: mine,
                         onReply: () => startReply(docs[i].id, m),
