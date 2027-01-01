@@ -362,16 +362,28 @@ class _InboxCard extends StatelessWidget {
       ),
       behavior: HitTestBehavior.opaque,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
+        margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
-        // The old colours, with square corners
         decoration: BoxDecoration(
-          color: fresh ? const Color(0xFF0B2244) : kCard,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              fresh ? const Color(0xFF15427F) : const Color(0xFF10233F),
+              const Color(0xFF0A1220),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
-              color: fresh ? kBlue : kBlue.withOpacity(0.3), width: 1.2),
-          boxShadow: fresh
-              ? [BoxShadow(color: kBlue.withOpacity(0.3), blurRadius: 10)]
-              : null,
+              color: fresh ? kBlue : const Color(0xFFFFC94A).withOpacity(0.18)),
+          boxShadow: [
+            BoxShadow(
+                color: fresh
+                    ? kBlue.withOpacity(0.35)
+                    : Colors.black.withOpacity(0.35),
+                blurRadius: 14,
+                offset: const Offset(0, 6)),
+          ],
         ),
         child: Row(children: [
           GestureDetector(
