@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -24,6 +25,7 @@ import 'planner.dart';
 import 'chat_bg.dart';
 import 'badges.dart';
 import 'chat_extras.dart';
+import 'chat_info.dart';
 import 'staff.dart';
 import 'schedule.dart';
 import 'poll.dart';
@@ -603,7 +605,21 @@ class PrivateChat extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Flexible(
-              child: Column(
+              // Tapping the name opens the chat details
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChatInfoPage(
+                      chatId: chatId,
+                      title: name,
+                      otherUid: otherUid,
+                      photo: avatar(user, name, r: 56),
+                    ),
+                  ),
+                ),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -628,6 +644,7 @@ class PrivateChat extends StatelessWidget {
                     },
                   ),
                 ],
+              ),
               ),
             ),
           ],
@@ -700,6 +717,7 @@ class _ChatViewState extends State<ChatView> {
   bool get isDirect =>
       widget.chatId != 'squad_room' && !widget.chatId.startsWith('groups/');
 
+  final inputFocus = FocusNode();
   Set<String> hidden = {};
   StreamSubscription? hiddenSub;
 
@@ -1345,6 +1363,12 @@ class _ChatViewState extends State<ChatView> {
 
   // Used by the menu and by swiping a message
   void startReply(String id, Map<String, dynamic> m) {
+    // Open the keyboard, after the long press menu has closed
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      inputFocus.requestFocus();
+      SystemChannels.textInput.invokeMethod('TextInput.show');
+    });
     setState(() {
       replyTo = {
         'id': id,
@@ -1843,6 +1867,7 @@ class _ChatViewState extends State<ChatView> {
                         ),
                         child: TextField(
                           controller: ctrl,
+                          focusNode: inputFocus,
                           onSubmitted: (_) => send(),
                           onChanged: signals.typing,
                           decoration: InputDecoration(
@@ -1924,6 +1949,7 @@ class _ChatViewState extends State<ChatView> {
     hiddenSub?.cancel();
     signals.dispose();
     ctrl.dispose();
+    inputFocus.dispose();
     super.dispose();
   }
 }
