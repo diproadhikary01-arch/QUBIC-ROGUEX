@@ -29,6 +29,66 @@ bool isCallNote(Map<String, dynamic> m) {
       text.startsWith('📹 Video call started');
 }
 
+/// Short name of a call, as this player sees it.
+String callLabel(Map<String, dynamic> m) {
+  final video = (m['text'] ?? '').toString().startsWith('📹');
+  final kind = video ? 'video' : 'audio';
+  final mine = m['uid'] == FirebaseAuth.instance.currentUser?.uid;
+  if (m['missed'] == true && !mine) return 'Missed $kind call';
+  final name = video ? 'Video call' : 'Audio call';
+  return m['missed'] == true ? '$name • No answer' : name;
+}
+
+/// For the Inbox: a call message with the short name as its text.
+Map<String, dynamic> shortCall(Map<String, dynamic> m) {
+  if (!isCallNote(m)) return m;
+  final icon = (m['text'] ?? '').toString().startsWith('📹') ? '📹' : '📞';
+  return {...m, 'text': '$icon ${callLabel(m)}'};
+}
+
+/// The small line for a call inside a chat.
+class CallNote extends StatelessWidget {
+  final Map<String, dynamic> m;
+
+  const CallNote(this.m, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final video = (m['text'] ?? '').toString().startsWith('📹');
+    final mine = m['uid'] == FirebaseAuth.instance.currentUser?.uid;
+    final missed = m['missed'] == true;
+    final t = m['time'];
+    final time = t is Timestamp
+        ? '  •  ${TimeOfDay.fromDateTime(t.toDate()).format(context)}'
+        : '';
+    // In a group, say who called
+    final who = mine ? '' : '  •  ${m['name'] ?? 'Player'}';
+    return Align(
+      alignment: Alignment.center,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white10,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(video ? Icons.videocam : Icons.call,
+              size: 15,
+              color: missed ? Colors.redAccent : const Color(0xFF1E90FF)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text('${callLabel(m)}$who$time',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: Colors.white70)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Live "typing" and "seen" data of one chat.
 class ChatSignals extends ChangeNotifier {
   final DocumentReference<Map<String, dynamic>> chat;
