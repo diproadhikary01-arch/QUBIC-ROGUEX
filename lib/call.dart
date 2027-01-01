@@ -398,7 +398,7 @@ void _openScreen() {
       .whenComplete(() => _screenOpen = false);
 }
 
-// A chat message tells everyone, with the usual push notification
+// A short-lived message makes the server send the call push
 Future<void> _announce(String chatId, bool video) async {
   try {
     final msg = await _chat(chatId).collection('messages').add({
@@ -415,6 +415,8 @@ Future<void> _announce(String chatId, bool video) async {
       'mentions': <String>[],
     });
     await pushNotify(msg.path);
+    // The message was only needed for the push; take it out of the chat
+    await msg.delete();
   } catch (e) {
     debugPrint('call message failed: $e');
   }
