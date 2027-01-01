@@ -404,7 +404,10 @@ void _openScreen() {
       .whenComplete(() => _screenOpen = false);
 }
 
-// A short-lived message makes the server send the call push
+// A chat message makes the server send the call push.
+// The caller's own message is kept here, to mark it as missed
+final _callNotes = <String, DocumentReference<Map<String, dynamic>>>{};
+
 Future<void> _announce(String chatId, bool video) async {
   try {
     final msg = await _chat(chatId).collection('messages').add({
@@ -420,9 +423,8 @@ Future<void> _announce(String chatId, bool video) async {
       'announce': false,
       'mentions': <String>[],
     });
+    _callNotes[chatId] = msg;
     await pushNotify(msg.path);
-    // The message was only needed for the push; take it out of the chat
-    await msg.delete();
   } catch (e) {
     debugPrint('call message failed: $e');
   }
@@ -1162,6 +1164,11 @@ class _CallSession extends ChangeNotifier {
     sub?.cancel();
     if (_active.value == this) _active.value = null;
     ringback.stop();
+    // Nobody ever joined the call that I started
+    final note = _callNotes.remove(chatId);
+    if (note != null && connectedAt == null) {
+      note.update({'missed': true}).catchError((_) {});
+    }
     _callDoc(chatId)
         .update({'members.$me': FieldValue.delete()}).catchError((_) {});
     try {
