@@ -1,5 +1,5 @@
 // Puts the newest chat on top of the inbox and counts unread messages.
-import 'chat_extras.dart' show isCallNote;
+import 'chat_extras.dart' show shortCall;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -62,8 +62,7 @@ class _InboxFeedState extends State<InboxFeed> {
           .listen((s) {
         if (mounted) {
           setState(() => _messages[uid] = [
-                for (final d in s.docs)
-                  if (!isCallNote(d.data())) d.data()
+                for (final d in s.docs) shortCall(d.data())
               ]);
         }
       }, onError: (_) {}));
