@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'main.dart';
+import 'chat_info.dart';
 import 'call.dart';
 import 'drafts.dart';
 import 'player_details.dart';
@@ -459,6 +460,19 @@ class _GroupChatState extends State<GroupChat> {
     await ref.update({'photo': base64Encode(bytes)});
   }
 
+  void openInfo(String name) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatInfoPage(
+            chatId: 'groups/${widget.id}',
+            title: name,
+            groupId: widget.id,
+            onRename: rename,
+            onPhoto: pickLogo,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final me = FirebaseAuth.instance.currentUser!.uid;
@@ -483,13 +497,13 @@ class _GroupChatState extends State<GroupChat> {
             titleSpacing: 0,
             title: Row(children: [
               GestureDetector(
-                onTap: isAdmin ? pickLogo : null,
+                onTap: () => openInfo(name),
                 child: groupAvatar((g['photo'] ?? '').toString(), r: 18),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: GestureDetector(
-                  onTap: isAdmin ? () => rename(name) : null,
+                  onTap: () => openInfo(name),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -497,12 +511,6 @@ class _GroupChatState extends State<GroupChat> {
                           Flexible(
                               child: Text(name,
                                   overflow: TextOverflow.ellipsis)),
-                          if (isAdmin)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 6),
-                              child:
-                                  Icon(Icons.edit, size: 14, color: kBlue),
-                            ),
                         ]),
                         Text('$count members',
                             style: const TextStyle(
