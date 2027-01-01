@@ -344,6 +344,9 @@ export default {
         const id = user.name.split('/').pop();
         const token = str(user, 'fcmToken');
         if (id === uid || !token || (ids && !ids.includes(id))) return;
+        // The player muted this chat
+        const key = kind === 'groups' ? `groups/${chatId}` : chatId;
+        if (list(user, 'muted').includes(key)) return;
         const title = mentions.includes(id)
           ? `You were mentioned in ${label}`
           : `${str(msg, 'name')} • ${label}`;
