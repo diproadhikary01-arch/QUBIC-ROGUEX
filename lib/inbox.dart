@@ -224,8 +224,31 @@ class _NavBadgeState extends State<_NavBadge> {
 
 // ================= INBOX =================
 
-class Inbox extends StatelessWidget {
+class Inbox extends StatefulWidget {
   const Inbox({super.key});
+
+  @override
+  State<Inbox> createState() => _InboxState();
+}
+
+class _InboxState extends State<Inbox> {
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _users =
+      db.collection('users').snapshots();
+  late final Timer _timer;
+  String query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // Keeps the "Active now" row correct when somebody leaves
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -235,9 +258,25 @@ class Inbox extends StatelessWidget {
     return Column(children: [
       Header('Inbox', 'Your messages', trailing: _profileButton(context, me)),
       const InboxCalls(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+        child: TextField(
+          onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
+          decoration: InputDecoration(
+            hintText: 'Search players',
+            prefixIcon: const Icon(Icons.search, color: kBlue),
+            isDense: true,
+            filled: true,
+            fillColor: kCard,
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(30),
+                borderSide: BorderSide.none),
+          ),
+        ),
+      ),
       Expanded(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: db.collection('users').snapshots(),
+          stream: _users,
           builder: (context, s) {
             if (s.hasError) {
               return const Center(child: Text('Could not load inbox'));
@@ -248,26 +287,93 @@ class Inbox extends StatelessWidget {
             return InboxFeed(
               me: me,
               users: s.data!.docs.where((d) => d.id != me).toList(),
-              builder: (docs, unread) => ListView(
-                padding: const EdgeInsets.all(14),
-                children: [
-                  if (docs.isEmpty)
-                    const Center(child: Text('No players yet.')),
-                  for (final d in docs)
-                    _InboxCard(
-                      key: ValueKey(d.id),
-                      me: me,
-                      uid: d.id,
-                      user: d.data(),
-                      unread: unread[d.id] ?? '',
-                    ),
-                ],
-              ),
+              builder: (docs, unread) {
+                final shown = docs
+                    .where((d) => '${d.data()['name'] ?? ''}'
+                        .toLowerCase()
+                        .contains(query))
+                    .toList();
+                final online =
+                    docs.where((d) => isOnline(d.data())).toList();
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
+                  children: [
+                    if (query.isEmpty && online.isNotEmpty) ...[
+                      _label('ACTIVE NOW'),
+                      SizedBox(
+                        height: 88,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            for (final d in online)
+                              _activePlayer(me, d.id, d.data()),
+                          ],
+                        ),
+                      ),
+                    ],
+                    _label('CHATS'),
+                    if (shown.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: Text('No players found.')),
+                      ),
+                    for (final d in shown)
+                      _InboxCard(
+                        key: ValueKey(d.id),
+                        me: me,
+                        uid: d.id,
+                        user: d.data(),
+                        unread: unread[d.id] ?? '',
+                      ),
+                  ],
+                );
+              },
             );
           },
         ),
       ),
     ]);
+  }
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+        child: Text(text,
+            style: const TextStyle(
+                color: kBlue,
+                fontSize: 12,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w800)),
+      );
+
+  Widget _activePlayer(String me, String uid, Map<String, dynamic> user) {
+    final name = (user['name'] ?? '?').toString();
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PrivateChat(
+              chatId: _chatId(me, uid), user: user, name: name),
+        ),
+      ),
+      child: SizedBox(
+        width: 72,
+        child: Column(children: [
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF31D158), width: 2),
+            ),
+            child: _face(user, name, 25),
+          ),
+          const SizedBox(height: 5),
+          Text(name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12)),
+        ]),
+      ),
+    );
   }
 
   // Shows the user's own picture and opens the profile
@@ -309,6 +415,32 @@ class Inbox extends StatelessWidget {
       },
     );
   }
+}
+
+// A player without a picture gets a letter on their own colour
+Widget _face(Map<String, dynamic> user, String name, double r) {
+  if ('${user['photo'] ?? ''}'.isNotEmpty) return avatar(user, name, r: r);
+  const colors = [
+    Color(0xFF1E6FD9),
+    Color(0xFF7A4FD6),
+    Color(0xFF0F8F7E),
+    Color(0xFFC2562B),
+    Color(0xFFB23A6B),
+  ];
+  final n = name.runes.fold<int>(0, (a, b) => a + b);
+  return Padding(
+    padding: const EdgeInsets.all(2),
+    child: CircleAvatar(
+      radius: r,
+      backgroundColor: colors[n % colors.length],
+      child: Text(
+          name.isEmpty ? '?' : String.fromCharCode(name.runes.first).toUpperCase(),
+          style: TextStyle(
+              color: Colors.white,
+              fontSize: r * 0.8,
+              fontWeight: FontWeight.w800)),
+    ),
+  );
 }
 
 class _InboxCard extends StatelessWidget {
@@ -362,35 +494,19 @@ class _InboxCard extends StatelessWidget {
       ),
       behavior: HitTestBehavior.opaque,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        // Only a chat with new messages is highlighted
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              fresh ? const Color(0xFF15427F) : const Color(0xFF10233F),
-              const Color(0xFF0A1220),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-              color: fresh ? kBlue : const Color(0xFFFFC94A).withOpacity(0.18)),
-          boxShadow: [
-            BoxShadow(
-                color: fresh
-                    ? kBlue.withOpacity(0.35)
-                    : Colors.black.withOpacity(0.35),
-                blurRadius: 14,
-                offset: const Offset(0, 6)),
-          ],
+          color: fresh ? kBlue.withOpacity(0.16) : null,
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Row(children: [
           GestureDetector(
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => UserProfile(uid))),
             child: Stack(clipBehavior: Clip.none, children: [
-              avatar(user, name, r: 27),
+              _face(user, name, 26),
               Positioned(left: -7, top: -9, child: AvatarBadge(uid)),
               Positioned(right: -1, bottom: -1, child: _OnlineDot(user)),
             ]),
