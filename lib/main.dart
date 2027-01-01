@@ -1602,7 +1602,9 @@ class _ChatViewState extends State<ChatView> {
                     );
                   }
 
-                  final docs = snapshot.data!.docs;
+                  final docs = snapshot.data!.docs
+                      .where((d) => !isCallNote(d.data()))
+                      .toList();
 
                   if (docs.isEmpty) {
                     return const Center(
@@ -1626,8 +1628,6 @@ class _ChatViewState extends State<ChatView> {
                     }
                   }
 
-                  final lastMine =
-                      docs.indexWhere((d) => d.data()['uid'] == me);
 
                   return ListView.builder(
                     reverse: true,
@@ -1768,12 +1768,10 @@ class _ChatViewState extends State<ChatView> {
                       );
 
                       final sent = m['time'];
-                      // Also under the newest message of the chat, whoever sent it
-                      if ((i != lastMine && i != 0) || sent is! Timestamp) {
-                        return bubble;
-                      }
+                      if (sent is! Timestamp) return bubble;
 
-                      // "Seen" pictures
+                      // Each person's "seen" picture sits at the last message
+                      // that person has reached
                       return Column(
                         crossAxisAlignment: m['uid'] == me
                             ? CrossAxisAlignment.end
@@ -1783,8 +1781,18 @@ class _ChatViewState extends State<ChatView> {
                           AnimatedBuilder(
                             animation: signals,
                             builder: (context, _) {
-                              final people = signals.seenBy(sent)
-                                ..remove(m['uid']); // not the sender
+                              final people = signals.seenBy(sent);
+                              final newer =
+                                  i > 0 ? docs[i - 1].data()['time'] : null;
+                              if (newer is Timestamp) {
+                                for (final uid in signals.seenBy(newer).keys) {
+                                  people.remove(uid);
+                                }
+                              }
+                              // Whoever sent this or a later one is past it
+                              for (var j = 0; j <= i; j++) {
+                                people.remove(docs[j].data()['uid']);
+                              }
                               if (people.isEmpty) {
                                 return const SizedBox.shrink();
                               }
