@@ -97,7 +97,8 @@ Future<void> setupCalls() async {
       eventAction: ForegroundTaskEventAction.nothing(),
       allowWifiLock: true,
       allowAutoRestart: false,
-      stopWithTask: true,
+      // Do not add stopWithTask here: the plugin then stops the call service as
+      // soon as the app leaves the screen. The manifest handles swipe-away.
     ),
   );
 }
