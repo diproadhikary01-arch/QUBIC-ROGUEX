@@ -1768,10 +1768,9 @@ class _ChatViewState extends State<ChatView> {
                       );
 
                       final sent = m['time'];
-                      if (sent is! Timestamp) return bubble;
+                      // "Seen" pictures only under the last message of the chat
+                      if (i != 0 || sent is! Timestamp) return bubble;
 
-                      // Each person's "seen" picture sits at the last message
-                      // that person has reached
                       return Column(
                         crossAxisAlignment: m['uid'] == me
                             ? CrossAxisAlignment.end
@@ -1781,18 +1780,8 @@ class _ChatViewState extends State<ChatView> {
                           AnimatedBuilder(
                             animation: signals,
                             builder: (context, _) {
-                              final people = signals.seenBy(sent);
-                              final newer =
-                                  i > 0 ? docs[i - 1].data()['time'] : null;
-                              if (newer is Timestamp) {
-                                for (final uid in signals.seenBy(newer).keys) {
-                                  people.remove(uid);
-                                }
-                              }
-                              // Whoever sent this or a later one is past it
-                              for (var j = 0; j <= i; j++) {
-                                people.remove(docs[j].data()['uid']);
-                              }
+                              final people = signals.seenBy(sent)
+                                ..remove(m['uid']); // not the sender
                               if (people.isEmpty) {
                                 return const SizedBox.shrink();
                               }
