@@ -54,29 +54,76 @@ class Profile extends StatelessWidget {
     }
   }
 
+  static const _gold = Color(0xFFFFC94A);
+
+  // One line inside a menu group
   Widget tile(IconData icon, String title, String sub, VoidCallback onTap,
       {Color color = _blue}) {
-    return GestureDetector(
+    return ListTile(
       onTap: onTap,
-      child: _glow(
-        Row(children: [
-          Icon(icon, color: color, size: 32),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: TextStyle(
-                          color: color == _blue ? Colors.white : color,
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold)),
-                  Text(sub, style: const TextStyle(color: Colors.white70)),
-                ]),
-          ),
-          Icon(Icons.chevron_right, color: color),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.14),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Icon(icon, color: color, size: 22),
+      ),
+      title: Text(title,
+          style: TextStyle(
+              color: color == _blue ? Colors.white : color,
+              fontSize: 15,
+              fontWeight: FontWeight.w600)),
+      subtitle: Text(sub,
+          style: const TextStyle(color: Colors.white54, fontSize: 12)),
+      trailing: const Icon(Icons.chevron_right, color: Colors.white30),
+    );
+  }
+
+  // A titled card that holds several menu lines
+  Widget group(String label, List<Widget> lines) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 18, 0, 8),
+        child: Text(label,
+            style: const TextStyle(
+                color: _gold,
+                fontSize: 11,
+                letterSpacing: 2,
+                fontWeight: FontWeight.bold)),
+      ),
+      Material(
+        color: const Color(0xFF0A1424),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: Colors.white.withOpacity(0.07)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: lines),
+      ),
+    ]);
+  }
+
+  // A small box for role, join date and squad
+  Widget stat(IconData icon, String value, String label,
+      [VoidCallback? onTap]) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(children: [
+          Icon(icon, color: _gold, size: 22),
+          const SizedBox(height: 6),
+          Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          Text(label,
+              style: const TextStyle(color: Colors.white54, fontSize: 11)),
         ]),
-        color: color,
       ),
     );
   }
@@ -113,187 +160,189 @@ class Profile extends StatelessWidget {
         final joined =
             j == null ? '-' : '${months[j.month - 1]} ${j.day}, ${j.year}';
 
-        return Container(
-          // Same colour as the top bar
-          color: const Color(0xFF031428),
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            const SizedBox(height: 8),
-            Stack(children: [
-              Center(
-                child: Stack(children: [
-                  Container(
-                    width: 150,
-                    height: 150,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.black,
-                      border: Border.all(color: _blue, width: 4),
-                    ),
-                    child: ClipOval(
-                      child: photo.isEmpty
-                          ? Image.asset('assets/icon.png', fit: BoxFit.cover)
-                          : Image.memory(base64Decode(photo),
-                              fit: BoxFit.cover,
-                              width: 130,
-                              height: 130,
-                              gaplessPlayback: true),
-                    ),
-                  ),
-                  Positioned(
-                    right: 4,
-                    bottom: 4,
-                    child: GestureDetector(
-                      onTap: () => pickPhoto(context),
-                      child: const CircleAvatar(
-                        radius: 20,
-                        backgroundColor: _blue,
-                        child: Icon(Icons.camera_alt, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
+        final hero = Container(
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF0E3470), Color(0xFF0A1424)],
+            ),
+            border: Border.all(color: _gold.withOpacity(0.35)),
+            boxShadow: [
+              BoxShadow(
+                  color: _blue.withOpacity(0.25),
+                  blurRadius: 28,
+                  offset: const Offset(0, 10)),
+            ],
+          ),
+          child: Column(children: [
+            Stack(alignment: Alignment.topCenter, children: [
+              // Badges stay in the top left corner
               Positioned(left: 0, top: 0, child: ProfileBadges(u.uid)),
+              Center(
+                  child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 128,
+                height: 128,
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: SweepGradient(
+                      colors: [_gold, _blue, _gold, _blue, _gold]),
+                ),
+                child: ClipOval(
+                  child: photo.isEmpty
+                      ? Image.asset('assets/icon.png', fit: BoxFit.cover)
+                      : Image.memory(base64Decode(photo),
+                          fit: BoxFit.cover, gaplessPlayback: true),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 2,
+                child: GestureDetector(
+                  onTap: () => pickPhoto(context),
+                  child: const CircleAvatar(
+                    radius: 17,
+                    backgroundColor: _blue,
+                    child: Icon(Icons.camera_alt,
+                        color: Colors.white, size: 18),
+                  ),
+                ),
+              ),
+            ])),
             ]),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(
                 child: Text(name,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.bold)),
+                        fontSize: 25, fontWeight: FontWeight.w800)),
               ),
               const SizedBox(width: 6),
-              const Icon(Icons.verified, color: _blue),
+              const Icon(Icons.verified, color: _blue, size: 22),
             ]),
             if (handle.isNotEmpty)
-              Center(
-                  child: Text('@$handle',
-                      style: const TextStyle(
-                          fontSize: 16, color: Colors.white70))),
-            const SizedBox(height: 10),
-            Center(
-              child: GestureDetector(
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: code));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('UID copied')));
-                },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: _blue.withOpacity(0.3), width: 1.2),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('UID : $code',
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 10),
-                    const Icon(Icons.copy, color: _blue, size: 18),
-                  ]),
+              Text('@$handle',
+                  style: const TextStyle(color: Colors.white60)),
+            const SizedBox(height: 8),
+            ActionChip(
+              avatar: const Icon(Icons.copy, color: _gold, size: 16),
+              label: Text('UID : $code'),
+              backgroundColor: Colors.black26,
+              shape: StadiumBorder(
+                  side: BorderSide(color: _gold.withOpacity(0.35))),
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: code));
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('UID copied')));
+              },
+            ),
+            const Divider(height: 28, color: Colors.white12),
+            Row(children: [
+              stat(
+                  Icons.workspace_premium,
+                  staff == 'owner'
+                      ? 'OWNER'
+                      : staff == 'admin'
+                          ? 'ADMIN'
+                          : (role.isEmpty ? 'Member' : role),
+                  'Role'),
+              stat(Icons.calendar_month, joined, 'Joined'),
+              Expanded(
+                child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: _fs.collection('squad').doc('info').snapshots(),
+                  builder: (_, snap) {
+                    final squad =
+                        (snap.data?.data()?['name'] ?? '').toString();
+                    return Row(children: [
+                      stat(Icons.shield, squad.isEmpty ? 'My Squad' : squad,
+                          'Squad', () {
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const MySquad()));
+                      }),
+                    ]);
+                  },
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
-            _glow(
-              Row(children: [
-                Expanded(
-                    child: Column(children: [
-                  const Icon(Icons.workspace_premium, color: _blue),
-                  const SizedBox(height: 4),
-                  Text(
-                      staff == 'owner'
-                          ? 'OWNER'
-                          : staff == 'admin'
-                              ? 'ADMIN'
-                              : (role.isEmpty ? 'Member' : role),
-                      style: const TextStyle(
-                          color: _blue, fontWeight: FontWeight.bold)),
-                ])),
-                Expanded(
-                    child: Column(children: [
-                  const Icon(Icons.calendar_month, color: _blue),
-                  const SizedBox(height: 4),
-                  Text(joined,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const Text('Joined Date',
-                      style: TextStyle(fontSize: 12, color: Colors.white70)),
-                ])),
-                Expanded(
-                    child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => const MySquad()));
-                  },
-                  child: Column(children: [
-                    const Icon(Icons.shield, color: _blue),
-                    const SizedBox(height: 4),
-                    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                      stream: _fs.collection('squad').doc('info').snapshots(),
-                      builder: (_, snap) {
-                        final squad =
-                            (snap.data?.data()?['name'] ?? '').toString();
-                        return Text(squad.isEmpty ? 'My Squad' : squad,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis);
-                      },
-                    ),
-                  ]),
-                )),
-              ]),
-              pad: const EdgeInsets.symmetric(vertical: 18),
-            ),
+            ]),
+          ]),
+        );
+
+        return Container(
+          // Same colour as the top bar
+          color: const Color(0xFF031428),
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            hero,
+            const SizedBox(height: 10),
             BadgePicker(u.uid),
-            if (staff == 'owner')
-              tile(Icons.person_remove, 'Delete Accounts',
-                  'Only the Owner can remove players', () {
+            group('ACCOUNT', [
+              tile(Icons.person, 'Edit Profile', 'Update your information',
+                  () {
+                Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const EditProfile()));
+              }),
+              tile(Icons.lock, 'Change Password', 'Keep your account secure',
+                  () {
                 Navigator.push(
                     context,
                     MaterialPageRoute(
-                        builder: (_) => const ManageAccounts()));
-              }, color: Colors.redAccent),
-            tile(Icons.person, 'Edit Profile', 'Update your information', () {
-              Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const EditProfile()));
-            }),
-            tile(Icons.lock, 'Change Password', 'Keep your account secure',
-                () {
-              Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => ResetPassword(email: u.email!)));
-            }),
-            tile(Icons.headset_mic, 'Help & Support',
-                'Get help whenever you need', () {
-              info(context, 'Help & Support',
-                  'Contact your squad admin for any help.');
-            }),
-            tile(Icons.system_update, 'Check for Updates',
-                'Make sure you have the latest version', () {
-              checkForUpdate(context, manual: true);
-            }),
-            tile(Icons.info_outline, 'About QUBIC ROGUEX',
-                'Know more about our team', () {
-              info(context, 'About QUBIC ROGUEX',
-                  'A gaming messenger built for our Free Fire squad. Together We Rise.');
-            }),
-            tile(Icons.logout, 'Logout', 'Sign out from your account',
-                () async {
-              await clearPushToken();
-              stopNotifications();
-              if (!context.mounted) return;
-              Navigator.of(context).popUntil((r) => r.isFirst);
-              await _fa.signOut();
-            }, color: Colors.redAccent),
-            const SizedBox(height: 6),
+                        builder: (_) => ResetPassword(email: u.email!)));
+              }),
+              if (staff == 'owner')
+                tile(Icons.person_remove, 'Delete Accounts',
+                    'Only the Owner can remove players', () {
+                  Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const ManageAccounts()));
+                }, color: Colors.redAccent),
+            ]),
+            group('SUPPORT', [
+              tile(Icons.headset_mic, 'Help & Support',
+                  'Get help whenever you need', () {
+                info(context, 'Help & Support',
+                    'Contact your squad admin for any help.');
+              }),
+              tile(Icons.system_update, 'Check for Updates',
+                  'Make sure you have the latest version', () {
+                checkForUpdate(context, manual: true);
+              }),
+              tile(Icons.info_outline, 'About QUBIC ROGUEX',
+                  'Know more about our team', () {
+                info(context, 'About QUBIC ROGUEX',
+                    'A gaming messenger built for our Free Fire squad. Together We Rise.');
+              }),
+            ]),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.redAccent,
+                side: BorderSide(color: Colors.redAccent.withOpacity(0.5)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: const Icon(Icons.logout),
+              label: const Text('Logout'),
+              onPressed: () async {
+                await clearPushToken();
+                stopNotifications();
+                if (!context.mounted) return;
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                await _fa.signOut();
+              },
+            ),
+            const SizedBox(height: 20),
             const Center(
               child: Text('Q U B I C   R O G U E X',
                   style: TextStyle(
-                      letterSpacing: 3, fontWeight: FontWeight.bold)),
+                      color: Colors.white38,
+                      letterSpacing: 3,
+                      fontWeight: FontWeight.bold)),
             ),
           ]),
         );
