@@ -434,12 +434,26 @@ class _MySquadState extends State<MySquad> {
     super.dispose();
   }
 
+  bool saving = false;
+
   Future<void> save() async {
-    await doc.set({'name': c.text.trim()}, SetOptions(merge: true));
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Squad saved')));
+    if (saving) return;
+    saving = true;
+    final messenger = ScaffoldMessenger.of(context);
+    FocusScope.of(context).unfocus();
+    String message = 'Squad saved';
+    try {
+      await doc.set({'name': c.text.trim()}, SetOptions(merge: true)).timeout(
+          const Duration(seconds: 12));
+    } on FirebaseException catch (e) {
+      message = e.code == 'permission-denied'
+          ? 'Not saved: the database rules do not allow this account'
+          : 'Not saved: ${e.code}';
+    } catch (e) {
+      message = 'Not saved: check your internet';
     }
+    saving = false;
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
