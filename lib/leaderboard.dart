@@ -146,60 +146,104 @@ class _LeaderboardState extends State<Leaderboard> {
     );
   }
 
+  // Most kills in the table, for the bar under each row
+  int _top = 0;
+
+  // The leader gets a wide champion card, 2nd and 3rd share the line below
   Widget _podium(List<Map<String, dynamic>> rows) {
-    const colors = [_gold, _blue, _orange, _purple];
-    return SizedBox(
-      height: 170,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (int i = 0; i < 4; i++)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: i < rows.length
-                    ? _card(colors[i], rows[i], i == 0)
-                    : const SizedBox.shrink(),
-              ),
-            ),
+    _top = rows.isEmpty ? 0 : rows.first['kills'] as int;
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Column(children: [
+      _champion(rows.first),
+      if (rows.length > 1) ...[
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: _card(const Color(0xFFC9D6E8), 2, rows[1])),
+          const SizedBox(width: 10),
+          Expanded(
+            child: rows.length > 2
+                ? _card(_orange, 3, rows[2])
+                : const SizedBox.shrink(),
+          ),
+        ]),
+      ],
+    ]);
+  }
+
+  Widget _champion(Map<String, dynamic> r) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF5A4104), Color(0xFF1A1608), Color(0xFF0A1424)],
+        ),
+        border: Border.all(color: _gold, width: 1.4),
+        boxShadow: [
+          BoxShadow(
+              color: _gold.withOpacity(0.3),
+              blurRadius: 26,
+              offset: const Offset(0, 8)),
         ],
       ),
+      child: Row(children: [
+        const Icon(Icons.emoji_events, color: _gold, size: 58),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('CHAMPION',
+                    style: TextStyle(
+                        color: _gold,
+                        fontSize: 11,
+                        letterSpacing: 4,
+                        fontWeight: FontWeight.bold)),
+                Text(r['name'].toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.w900)),
+                Text('${r['matches']} match',
+                    style: const TextStyle(color: Colors.white54)),
+              ]),
+        ),
+        Column(children: [
+          Text('${r['kills']}',
+              style: const TextStyle(
+                  color: _gold, fontSize: 38, fontWeight: FontWeight.w900)),
+          const Text('KILLS',
+              style: TextStyle(fontSize: 10, letterSpacing: 2)),
+        ]),
+      ]),
     );
   }
 
-  Widget _card(Color c, Map<String, dynamic> r, bool first) {
-    return Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-      Icon(Icons.workspace_premium, color: c, size: first ? 30 : 24),
-      Container(
-        height: first ? 130 : 118,
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: _bg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: c, width: 1.6),
-          boxShadow: [BoxShadow(color: c.withOpacity(0.45), blurRadius: 14)],
-        ),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: Colors.black,
-            child: Text('QRX',
-                style: TextStyle(
-                    color: c, fontWeight: FontWeight.w900, fontSize: 12)),
-          ),
-          const SizedBox(height: 6),
-          Text(r['name'].toString().split(' ').first,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.dangerous, size: 14, color: Colors.white70),
-            const SizedBox(width: 3),
-            Text('${r['kills']} Kill', style: const TextStyle(fontSize: 12)),
-          ]),
-        ]),
+  Widget _card(Color c, int rank, Map<String, dynamic> r) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color.alphaBlend(c.withOpacity(0.26), _bg), _bg]),
+        border: Border.all(color: c.withOpacity(0.7)),
       ),
-    ]);
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('#$rank',
+            style: TextStyle(
+                color: c, fontSize: 22, fontWeight: FontWeight.w900)),
+        Text(r['name'].toString(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text('${r['kills']} kill • ${r['matches']} match',
+            style: const TextStyle(color: Colors.white54, fontSize: 12)),
+      ]),
+    );
   }
 
   Widget _standingsHeader(List<QueryDocumentSnapshot<Map<String, dynamic>>> all) {
@@ -217,9 +261,9 @@ class _LeaderboardState extends State<Leaderboard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: _bg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _blue.withOpacity(0.7)),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF112C57), Color(0xFF0A1424)]),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFFFC94A).withOpacity(0.35)),
       ),
       child: Row(children: [
         const Icon(Icons.leaderboard, color: _blue),
@@ -248,8 +292,8 @@ class _LeaderboardState extends State<Leaderboard> {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _blue.withOpacity(0.5)),
+        color: Colors.white.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(children: [
         const SizedBox(
@@ -277,12 +321,16 @@ class _LeaderboardState extends State<Leaderboard> {
     final color = i < 4 ? c[i] : Colors.white24;
     final pos = single == null ? '${r['matches']}' : '#${single.data()['position'] ?? '-'}';
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
-        color: _bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color, width: i == 0 ? 1.6 : 1),
+        gradient: LinearGradient(colors: [
+          Color.alphaBlend(color.withOpacity(0.18), _bg),
+          _bg,
+        ]),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+            color: color.withOpacity(0.55), width: i == 0 ? 1.6 : 1),
         boxShadow: i == 0 ? [BoxShadow(color: _gold.withOpacity(0.3), blurRadius: 10)] : null,
       ),
       child: Row(children: [
@@ -292,9 +340,21 @@ class _LeaderboardState extends State<Leaderboard> {
                 style: TextStyle(
                     fontSize: 18, fontWeight: FontWeight.w900, color: color))),
         Expanded(
-            child: Text(r['name'].toString(),
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold))),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+              Text(r['name'].toString(),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(
+                value: _top == 0 ? 0 : (r['kills'] as int) / _top,
+                minHeight: 4,
+                borderRadius: BorderRadius.circular(4),
+                backgroundColor: Colors.white10,
+                color: i < 4 ? color : _blue,
+              ),
+            ])),
         SizedBox(
             width: 50,
             child: Text('${r['kills']}',
@@ -314,9 +374,9 @@ class _LeaderboardState extends State<Leaderboard> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _blue, width: 1.4),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF112C57), Color(0xFF0A1424)]),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFFFC94A).withOpacity(0.5)),
         boxShadow: [BoxShadow(color: _blue.withOpacity(0.35), blurRadius: 12)],
       ),
       child: Text(
@@ -364,17 +424,25 @@ Future<void> matchDialog(BuildContext context,
   final title = TextEditingController(text: (ex?['title'] ?? '').toString());
   final position = TextEditingController(text: '${ex?['position'] ?? 1}');
   final exPlayers = (ex?['players'] as List? ?? []);
-  final picked = List<String?>.generate(4, (i) {
-    if (i < exPlayers.length) {
-      final id = (exPlayers[i] as Map)['uid']?.toString();
-      return users.docs.any((u) => u.id == id) ? id : null;
-    }
-    return null;
-  });
-  final kills = List.generate(4, (i) {
-    final k = i < exPlayers.length ? (exPlayers[i] as Map)['kills'] : 0;
-    return TextEditingController(text: '${k ?? 0}');
-  });
+  const guest = '__guest';
+  final picked = <String?>[];
+  final kills = <TextEditingController>[];
+  final guests = <TextEditingController>[];
+  void addRow([Map? p]) {
+    final id = p?['uid']?.toString();
+    final known = users.docs.any((u) => u.id == id);
+    picked.add(known ? id : (p == null ? null : guest));
+    kills.add(TextEditingController(text: '${p?['kills'] ?? 0}'));
+    guests.add(TextEditingController(
+        text: known ? '' : (p?['name'] ?? '').toString()));
+  }
+
+  for (final p in exPlayers) {
+    addRow(p as Map);
+  }
+  while (picked.length < 4) {
+    addRow();
+  }
 
   var saving = false;
   String? error;
@@ -395,32 +463,47 @@ Future<void> matchDialog(BuildContext context,
                 decoration:
                     const InputDecoration(labelText: 'Team position (1-12)')),
             const SizedBox(height: 8),
-            for (int i = 0; i < 4; i++)
-              Row(children: [
-                Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: picked[i],
-                    hint: Text('Player ${i + 1}'),
-                    items: users.docs
-                        .map((u) => DropdownMenuItem(
-                            value: u.id,
-                            child: Text((u.data()['name'] ?? '?').toString(),
-                                overflow: TextOverflow.ellipsis)))
-                        .toList(),
-                    onChanged: (v) => setS(() => picked[i] = v),
+            for (int i = 0; i < picked.length; i++)
+              Column(children: [
+                Row(children: [
+                  Expanded(
+                    flex: 3,
+                    child: DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      value: picked[i],
+                      hint: Text('Player ${i + 1}'),
+                      items: [
+                        const DropdownMenuItem(
+                            value: guest, child: Text('Guest player')),
+                        for (final u in users.docs)
+                          DropdownMenuItem(
+                              value: u.id,
+                              child: Text((u.data()['name'] ?? '?').toString(),
+                                  overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (v) => setS(() => picked[i] = v),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: kills[i],
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Kill'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: kills[i],
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Kill'),
+                    ),
                   ),
-                ),
+                ]),
+                if (picked[i] == guest)
+                  TextField(
+                      controller: guests[i],
+                      decoration:
+                          const InputDecoration(labelText: 'Guest name')),
               ]),
+            TextButton.icon(
+              icon: const Icon(Icons.person_add),
+              label: const Text('Add extra player'),
+              onPressed: () => setS(addRow),
+            ),
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -435,11 +518,19 @@ Future<void> matchDialog(BuildContext context,
             onPressed: saving
                 ? null
                 : () async {
-                    final ids = picked.whereType<String>().toList();
+                    final ids = [
+                      for (int i = 0; i < picked.length; i++)
+                        if (picked[i] == guest)
+                          guests[i].text.trim().toLowerCase()
+                        else if (picked[i] != null)
+                          picked[i]!
+                    ];
                     final pos = int.tryParse(position.text.trim()) ?? 0;
                     String? problem;
                     if (ids.isEmpty) {
                       problem = 'Pick at least one player';
+                    } else if (ids.contains('')) {
+                      problem = 'Write the guest player name';
                     } else if (ids.toSet().length != ids.length) {
                       problem = 'The same player is picked twice';
                     } else if (pos < 1 || pos > 12) {
@@ -450,14 +541,18 @@ Future<void> matchDialog(BuildContext context,
                       return;
                     }
                     final players = <Map<String, dynamic>>[];
-                    for (int i = 0; i < 4; i++) {
+                    for (int i = 0; i < picked.length; i++) {
                       final id = picked[i];
                       if (id == null) continue;
-                      final u =
-                          users.docs.firstWhere((x) => x.id == id).data();
                       players.add({
-                        'uid': id,
-                        'name': (u['name'] ?? '?').toString(),
+                        if (id != guest) 'uid': id,
+                        'name': id == guest
+                            ? guests[i].text.trim()
+                            : (users.docs
+                                        .firstWhere((x) => x.id == id)
+                                        .data()['name'] ??
+                                    '?')
+                                .toString(),
                         'kills': int.tryParse(kills[i].text.trim()) ?? 0,
                       });
                     }
@@ -527,7 +622,7 @@ Future<void> _postResult(
     'url': '',
     'fileName': '',
     'announce': true,
-    'mentions': players.map((p) => p['uid']).toList(),
+    'mentions': players.map((p) => p['uid']).whereType<String>().toList(),
     'uid': me.uid,
     'name': me.displayName ?? 'Admin',
     'time': FieldValue.serverTimestamp(),
