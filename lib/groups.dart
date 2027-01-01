@@ -167,9 +167,15 @@ class PrivateTab extends StatelessWidget {
           height: 172,
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
           decoration: BoxDecoration(
-            color: kCard,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: kBlue.withOpacity(0.3), width: 1.2),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF112C57), Color(0xFF0A1424)]),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xFFFFC94A).withOpacity(0.28)),
+            boxShadow: [
+              BoxShadow(
+                  color: kBlue.withOpacity(0.18),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8)),
+            ],
           ),
           child: Column(children: [
             Container(
@@ -180,7 +186,7 @@ class PrivateTab extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: kBlue.withOpacity(0.25)),
               ),
-              child: Icon(icon, color: kBlue, size: 34),
+              child: Icon(icon, color: const Color(0xFFFFC94A), size: 34),
             ),
             const SizedBox(height: 8),
             Text(title,
@@ -313,11 +319,11 @@ class PrivateTab extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: kCard,
-                          borderRadius: BorderRadius.circular(22),
+                          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF112C57), Color(0xFF0A1424)]),
+                          borderRadius: BorderRadius.circular(24),
                           border: Border.all(
                               color: isMember
-                                  ? kBlue.withOpacity(0.3)
+                                  ? const Color(0xFFFFC94A).withOpacity(0.28)
                                   : Colors.white24,
                               width: 1.2),
                         ),
