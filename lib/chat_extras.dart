@@ -22,6 +22,13 @@ String previewText(Map<String, dynamic> m) {
   return 'File';
 }
 
+/// The "call started" messages are only for the push, so they are not shown.
+bool isCallNote(Map<String, dynamic> m) {
+  final text = (m['text'] ?? '').toString();
+  return text.startsWith('📞 Voice call started') ||
+      text.startsWith('📹 Video call started');
+}
+
 /// Live "typing" and "seen" data of one chat.
 class ChatSignals extends ChangeNotifier {
   final DocumentReference<Map<String, dynamic>> chat;
