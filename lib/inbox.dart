@@ -173,8 +173,7 @@ class _NavBadgeState extends State<_NavBadge> {
       if (mounted) {
         setState(
             () => messages[chat.path] = [
-                  for (final d in s.docs)
-                    if (!isCallNote(d.data())) d.data()
+                  for (final d in s.docs) shortCall(d.data())
                 ]);
       }
     }, onError: (_) {}));
@@ -410,18 +409,16 @@ class _InboxCard extends StatelessWidget {
                     .doc(id)
                     .collection('messages')
                     .orderBy('time', descending: true)
-                    .limit(10)
+                    .limit(1)
                     .snapshots(),
                 builder: (context, s) {
-                  final docs = (s.data?.docs ?? [])
-                      .where((d) => !isCallNote(d.data()))
-                      .toList();
+                  final docs = s.data?.docs ?? [];
                   // No chat yet: show the role and last seen
                   final text = docs.isEmpty
                       ? ['${user['role'] ?? ''}'.trim(), lastSeenText(user)]
                           .where((x) => x.isNotEmpty)
                           .join('  •  ')
-                      : _preview(docs.first.data());
+                      : _preview(shortCall(docs.first.data()));
                   final style = TextStyle(
                       color: fresh ? Colors.white : Colors.white54,
                       fontWeight: fresh ? FontWeight.w700 : FontWeight.w400);
