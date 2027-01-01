@@ -255,7 +255,6 @@ class Header extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.black,
-                border: Border.all(color: kBlue, width: 2),
               ),
               child: ClipOval(
                 child: Image.asset(
@@ -311,7 +310,6 @@ Widget avatar(
     padding: const EdgeInsets.all(2),
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      border: Border.all(color: kBlue, width: 1.5),
     ),
     child: CircleAvatar(
       radius: r,
@@ -371,7 +369,6 @@ class Inbox extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: kCard,
-              border: Border.all(color: kBlue, width: 2),
               image: image == null
                   ? null
                   : DecorationImage(image: image, fit: BoxFit.cover),
