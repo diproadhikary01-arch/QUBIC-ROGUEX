@@ -142,6 +142,9 @@ Future<void> _show(String title, String body) {
   );
 }
 
+/// Chats that this player muted
+final mutedChats = <String>{};
+
 void _listen(String key, Query<Map<String, dynamic>> q, String label) {
   final me = FirebaseAuth.instance.currentUser?.uid;
   if (me == null) return; // signed out meanwhile
@@ -157,6 +160,10 @@ void _listen(String key, Query<Map<String, dynamic>> q, String label) {
       if (c.type != DocumentChangeType.added) continue;
       final d = c.doc.data();
       if (d == null || d['uid'] == me) continue;
+      final chat = c.doc.reference.parent.parent!;
+      if (mutedChats.contains(chat.parent.id == 'groups'
+          ? 'groups/${chat.id}'
+          : chat.id)) continue;
       if (c.doc.metadata.hasPendingWrites) continue;
       // Unsend can bring an old message back into the query
       final time = d['time'];
@@ -194,6 +201,12 @@ Future<void> startNotifications() async {
   } catch (e) {
     debugPrint('token failed: $e');
   }
+
+  _subs.add(db.collection('users').doc(u.uid).snapshots().listen((d) {
+    mutedChats
+      ..clear()
+      ..addAll(List<String>.from(d.data()?['muted'] ?? const []));
+  }));
 
   // Squad Room
   _listen(
