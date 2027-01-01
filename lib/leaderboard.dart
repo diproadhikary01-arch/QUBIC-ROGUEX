@@ -37,6 +37,8 @@ class Leaderboard extends StatefulWidget {
 
 class _LeaderboardState extends State<Leaderboard> {
   String selected = 'all';
+  // Tournament view: every player looks the same, with no rank
+  bool equal = false;
 
   late final Stream<bool> _admin = adminStream();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _matches =
@@ -99,8 +101,9 @@ class _LeaderboardState extends State<Leaderboard> {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 90),
                 children: [
-                  _podium(rows),
-                  const SizedBox(height: 16),
+                  _modeSwitch(),
+                  const SizedBox(height: 14),
+                  if (!equal) ...[_podium(rows), const SizedBox(height: 16)],
                   _standingsHeader(all),
                   const SizedBox(height: 8),
                   _tableHead(single != null),
@@ -111,8 +114,15 @@ class _LeaderboardState extends State<Leaderboard> {
                           child: Text('No matches yet',
                               style: TextStyle(color: Colors.white54))),
                     ),
-                  for (int i = 0; i < rows.length; i++)
-                    _row(i, rows[i], single),
+                  if (equal)
+                    for (final r in [...rows]..sort((a, b) => a['name']
+                        .toString()
+                        .toLowerCase()
+                        .compareTo(b['name'].toString().toLowerCase())))
+                      _equalRow(r, single)
+                  else
+                    for (int i = 0; i < rows.length; i++)
+                      _row(i, rows[i], single),
                   const SizedBox(height: 10),
                   _totalBar(teamKills, teamPos),
                   if (single != null && isAdmin) ...[
@@ -143,6 +153,48 @@ class _LeaderboardState extends State<Leaderboard> {
           ),
         );
       },
+    );
+  }
+
+  Widget _modeSwitch() {
+    return SegmentedButton<bool>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: false, label: Text('Ranking')),
+        ButtonSegment(value: true, label: Text('Tournament')),
+      ],
+      selected: {equal},
+      onSelectionChanged: (v) => setState(() => equal = v.first),
+    );
+  }
+
+  Widget _equalRow(Map<String, dynamic> r,
+      QueryDocumentSnapshot<Map<String, dynamic>>? single) {
+    final last = single == null
+        ? '${r['matches']}'
+        : '#${single.data()['position'] ?? '-'}';
+    const number = TextStyle(fontWeight: FontWeight.bold, fontSize: 16);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      decoration: BoxDecoration(
+        color: _bg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _blue.withOpacity(0.35)),
+      ),
+      child: Row(children: [
+        Expanded(
+            child: Text(r['name'].toString(),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold))),
+        SizedBox(
+            width: 50,
+            child: Text('${r['kills']}',
+                textAlign: TextAlign.center, style: number)),
+        SizedBox(
+            width: 70,
+            child: Text(last, textAlign: TextAlign.center, style: number)),
+      ]),
     );
   }
 
@@ -268,9 +320,10 @@ class _LeaderboardState extends State<Leaderboard> {
       child: Row(children: [
         const Icon(Icons.leaderboard, color: _blue),
         const SizedBox(width: 10),
-        const Expanded(
-          child: Text('Overall Standings',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Expanded(
+          child: Text(equal ? 'Tournament' : 'Overall Standings',
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         ),
         SizedBox(
           width: 130,
@@ -296,9 +349,10 @@ class _LeaderboardState extends State<Leaderboard> {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(children: [
-        const SizedBox(
-            width: 34,
-            child: Text('#', style: TextStyle(color: Colors.white70))),
+        if (!equal)
+          const SizedBox(
+              width: 34,
+              child: Text('#', style: TextStyle(color: Colors.white70))),
         const Expanded(
             child: Text('Player', style: TextStyle(color: Colors.white70))),
         const SizedBox(
