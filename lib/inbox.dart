@@ -296,7 +296,6 @@ class Inbox extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: kCard,
-              border: Border.all(color: kBlue, width: 2),
               image: photo.isEmpty
                   ? null
                   : DecorationImage(
@@ -361,12 +360,13 @@ class _InboxCard extends StatelessWidget {
           builder: (_) => PrivateChat(chatId: id, user: user, name: name),
         ),
       ),
+      behavior: HitTestBehavior.opaque,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
+        // The old colours, with square corners
         decoration: BoxDecoration(
           color: fresh ? const Color(0xFF0B2244) : kCard,
-          borderRadius: BorderRadius.circular(22),
           border: Border.all(
               color: fresh ? kBlue : kBlue.withOpacity(0.3), width: 1.2),
           boxShadow: fresh
@@ -378,7 +378,7 @@ class _InboxCard extends StatelessWidget {
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => UserProfile(uid))),
             child: Stack(clipBehavior: Clip.none, children: [
-              avatar(user, name),
+              avatar(user, name, r: 27),
               Positioned(left: -7, top: -9, child: AvatarBadge(uid)),
               Positioned(right: -1, bottom: -1, child: _OnlineDot(user)),
             ]),
@@ -394,7 +394,7 @@ class _InboxCard extends StatelessWidget {
                       style: TextStyle(
                           fontSize: 17,
                           fontWeight:
-                              fresh ? FontWeight.w900 : FontWeight.w600)),
+                              fresh ? FontWeight.w700 : FontWeight.w400)),
                 ),
                 const SizedBox(width: 6),
                 StaffBadge(uid: uid),
@@ -438,16 +438,17 @@ class _InboxCard extends StatelessWidget {
                     );
                   }
                   // A long message is cut short, the time always stays
+                  // The time sits at the right end of the row
                   return Row(children: [
-                    Flexible(
+                    Expanded(
                       child: Text(text,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: style),
                     ),
                     if (docs.isNotEmpty)
-                      Text('  ·  ${_ago(docs.first.data()['time'])}',
-                          style: style),
+                      Text('  ${_ago(docs.first.data()['time'])}',
+                          style: style.copyWith(fontSize: 12)),
                   ]);
                 },
                     ),
