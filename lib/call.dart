@@ -18,7 +18,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 
-import 'notify.dart' show pushNotify;
+import 'notify.dart' show pushNotify, mutedChats;
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
@@ -182,6 +182,7 @@ void _watch(String chatId) {
 }
 
 Future<void> _ring(String chatId, Map<String, dynamic> d) async {
+  if (mutedChats.contains(chatId)) return;
   final context = navigatorKey.currentContext;
   if (context == null) return;
   final by = (d['byName'] ?? 'Player').toString();
