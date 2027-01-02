@@ -7,11 +7,6 @@ import 'staff.dart' show managerStream;
 
 const _blue = Color(0xFF1E90FF);
 const _bg = Color(0xFF0A1220);
-const _gold = Color(0xFFE8C36A);
-const _goldEdge = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFF6DE9B), Color(0xFF6B5322), Color(0xFFC9A24B)]);
 
 const positionPoints = <int, int>{
   1: 12, 2: 9, 3: 8, 4: 7, 5: 6, 6: 5, 7: 4, 8: 3, 9: 2, 10: 1,
@@ -34,8 +29,6 @@ class Leaderboard extends StatefulWidget {
 
 class _LeaderboardState extends State<Leaderboard> {
   String selected = 'all';
-  // Tournament view: every player looks the same, with no rank
-  bool equal = false;
   // Loaded once, for the pictures on the squad cards
   late final Future<QuerySnapshot<Map<String, dynamic>>> _people =
       _fs.collection('users').get();
@@ -54,8 +47,8 @@ class _LeaderboardState extends State<Leaderboard> {
           backgroundColor: Colors.transparent,
           floatingActionButton: isAdmin
               ? FloatingActionButton.extended(
-                  backgroundColor: _gold,
-                  foregroundColor: const Color(0xFF1A1204),
+                  backgroundColor: _blue,
+                  foregroundColor: Colors.white,
                   icon: const Icon(Icons.add),
                   label: const Text('Add match'),
                   onPressed: () => matchDialog(context),
@@ -110,24 +103,22 @@ class _LeaderboardState extends State<Leaderboard> {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 90),
                 children: [
-                  _modeSwitch(),
-                  const SizedBox(height: 14),
                   _standingsHeader(all),
-                  const SizedBox(height: 8),
-                  if (equal) _tableHead(single != null),
-                  if (rows.isEmpty)
+                  const SizedBox(height: 10),
+                  if (sel.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(28),
                       child: Center(
                           child: Text('No matches yet',
                               style: TextStyle(color: Colors.white54))),
-                    ),
-                  if (equal)
-                    for (final r in rows) _equalRow(r, single)
-                  else
-                    _squadGrid(rows),
-                  const SizedBox(height: 10),
-                  _totalBar(teamKills, teamPos),
+                    )
+                  else ...[
+                    _booyah(sel, single != null, teamKills, teamPos),
+                    const SizedBox(height: 10),
+                    _matchChips(all),
+                    const SizedBox(height: 10),
+                    _players(rows),
+                  ],
                   if (single != null && isAdmin) ...[
                     const SizedBox(height: 10),
                     Row(children: [
@@ -159,143 +150,6 @@ class _LeaderboardState extends State<Leaderboard> {
     );
   }
 
-  Widget _modeSwitch() {
-    return SegmentedButton<bool>(
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        selectedBackgroundColor: _gold,
-        selectedForegroundColor: const Color(0xFF1A1204),
-        foregroundColor: Colors.white70,
-        side: BorderSide(color: _gold.withOpacity(0.5)),
-      ),
-      segments: const [
-        ButtonSegment(value: false, label: Text('Squad')),
-        ButtonSegment(value: true, label: Text('Tournament')),
-      ],
-      selected: {equal},
-      onSelectionChanged: (v) => setState(() => equal = v.first),
-    );
-  }
-
-  Widget _equalRow(Map<String, dynamic> r,
-      QueryDocumentSnapshot<Map<String, dynamic>>? single) {
-    final last = single == null
-        ? '${r['matches']}'
-        : '#${single.data()['position'] ?? '-'}';
-    const number = TextStyle(fontWeight: FontWeight.bold, fontSize: 16);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      decoration: BoxDecoration(
-        color: _bg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _blue.withOpacity(0.35)),
-      ),
-      child: Row(children: [
-        Expanded(
-            child: Text(r['name'].toString(),
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold))),
-        SizedBox(
-            width: 50,
-            child: Text('${r['kills']}',
-                textAlign: TextAlign.center, style: number)),
-        SizedBox(
-            width: 70,
-            child: Text(last, textAlign: TextAlign.center, style: number)),
-      ]),
-    );
-  }
-
-  // Squad view: same card for everyone, in name order, with no rank
-  Widget _squadGrid(List<Map<String, dynamic>> rows) {
-    return FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      future: _people,
-      builder: (context, s) {
-        final people = {
-          for (final d in s.data?.docs ?? []) d.id: d.data(),
-        };
-        return LayoutBuilder(
-          builder: (context, box) =>
-              Wrap(spacing: 12, runSpacing: 12, children: [
-            for (final r in rows)
-              SizedBox(
-                width: (box.maxWidth - 12) / 2,
-                child: _playerCard(r, people[r['uid']] ?? {}),
-              ),
-          ]),
-        );
-      },
-    );
-  }
-
-  // A thin gold edge around a dark panel
-  Widget _premium(Widget child) {
-    return Container(
-      padding: const EdgeInsets.all(1.2),
-      decoration: BoxDecoration(
-        gradient: _goldEdge,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-              color: _gold.withOpacity(0.12),
-              blurRadius: 18,
-              offset: const Offset(0, 8)),
-        ],
-      ),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(23),
-          gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF17233B), Color(0xFF080D18)]),
-        ),
-        child: child,
-      ),
-    );
-  }
-
-  Widget _playerCard(Map<String, dynamic> r, Map<String, dynamic> user) {
-    final name = r['name'].toString();
-    return _premium(Column(children: [
-      Container(
-        decoration:
-            const BoxDecoration(shape: BoxShape.circle, gradient: _goldEdge),
-        padding: const EdgeInsets.all(1.5),
-        child: CircleAvatar(
-          radius: 30,
-          backgroundColor: _bg,
-          child: avatar(user, name, r: 26),
-        ),
-      ),
-      const SizedBox(height: 10),
-      Text(name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: _stat('${r['kills']}', 'KILLS')),
-        Container(width: 1, height: 28, color: _gold.withOpacity(0.25)),
-        Expanded(child: _stat('${r['matches']}', 'MATCH')),
-      ]),
-    ]));
-  }
-
-  Widget _stat(String value, String label) {
-    return Column(children: [
-      Text(value,
-          style: const TextStyle(
-              color: _gold, fontSize: 22, fontWeight: FontWeight.w900)),
-      Text(label,
-          style: const TextStyle(
-              color: Colors.white38, fontSize: 9, letterSpacing: 2)),
-    ]);
-  }
-
   Widget _standingsHeader(List<QueryDocumentSnapshot<Map<String, dynamic>>> all) {
     final items = <DropdownMenuItem<String>>[
       const DropdownMenuItem(value: 'all', child: Text('Overall')),
@@ -313,13 +167,13 @@ class _LeaderboardState extends State<Leaderboard> {
       decoration: BoxDecoration(
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF112C57), Color(0xFF0A1424)]),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFFC94A).withOpacity(0.35)),
+        border: Border.all(color: _blue.withOpacity(0.35)),
       ),
       child: Row(children: [
-        const Icon(Icons.shield, color: _gold),
+        const Icon(Icons.emoji_events, color: _blue),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(equal ? 'Tournament' : 'Our Squad',
+          child: Text('Matches',
               style:
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         ),
@@ -338,42 +192,115 @@ class _LeaderboardState extends State<Leaderboard> {
     );
   }
 
-  Widget _tableHead(bool single) {
+  BoxDecoration _panel([bool glow = false]) => BoxDecoration(
+        gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF123466), Color(0xFF0A1424)]),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _blue.withOpacity(glow ? 1 : 0.35)),
+        boxShadow: glow
+            ? [BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 18)]
+            : null,
+      );
+
+  // Position 1 is a Booyah
+  Widget _booyah(List<QueryDocumentSnapshot<Map<String, dynamic>>> sel,
+      bool single, int kills, int pos) {
+    final wins = sel.where((m) => m.data()['position'] == 1).length;
+    final won = wins > 0;
+    final title = !single
+        ? '$wins BOOYAH'
+        : won
+            ? 'BOOYAH!'
+            : 'No Booyah  •  #${sel.first.data()['position'] ?? '-'}';
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(children: [
-        const Expanded(
-            child: Text('Player', style: TextStyle(color: Colors.white70))),
-        const SizedBox(
-            width: 50,
-            child: Text('Kill',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70))),
-        SizedBox(
-            width: 70,
-            child: Text(single ? 'Position' : 'Matches',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70))),
+      padding: const EdgeInsets.all(18),
+      decoration: _panel(won),
+      child: Column(children: [
+        Text(title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: won || !single ? 34 : 22,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 2,
+                color: won ? Colors.white : Colors.white70)),
+        const SizedBox(height: 12),
+        Row(children: [
+          _stat('${sel.length}', 'MATCH'),
+          _stat('$kills', 'KILL'),
+          _stat('${kills + pos}', 'POINT'),
+        ]),
       ]),
     );
   }
 
-  Widget _totalBar(int kills, int pos) {
-    return _premium(Column(children: [
-      const Text('TOTAL POINT',
-          style:
-              TextStyle(color: Colors.white54, fontSize: 11, letterSpacing: 4)),
-      Text('${kills + pos}',
-          style: const TextStyle(
-              color: _gold, fontSize: 44, fontWeight: FontWeight.w900)),
-      Text('$kills kill  +  $pos position',
-          style: const TextStyle(color: Colors.white70)),
-    ]));
+  Widget _stat(String value, String label) => Expanded(
+        child: Column(children: [
+          Text(value,
+              style: const TextStyle(
+                  color: _blue, fontSize: 24, fontWeight: FontWeight.w900)),
+          Text(label,
+              style: const TextStyle(
+                  color: Colors.white54, fontSize: 10, letterSpacing: 2)),
+        ]),
+      );
+
+  // One chip for each match, so a Booyah is seen at a glance
+  Widget _matchChips(List<QueryDocumentSnapshot<Map<String, dynamic>>> all) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        for (int i = all.length - 1; i >= 0; i--)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              showCheckmark: false,
+              selectedColor: _blue,
+              selected: selected == all[i].id,
+              label: Text(all[i].data()['position'] == 1
+                  ? 'M${i + 1}  BOOYAH'
+                  : 'M${i + 1}  #${all[i].data()['position'] ?? '-'}'),
+              onSelected: (on) =>
+                  setState(() => selected = on ? all[i].id : 'all'),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  // Every player looks the same, in name order, with no rank
+  Widget _players(List<Map<String, dynamic>> rows) {
+    return FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      future: _people,
+      builder: (context, s) {
+        final people = {
+          for (final d in s.data?.docs ?? []) d.id: d.data(),
+        };
+        return Column(children: [
+          for (final r in rows)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: _panel(),
+              child: Row(children: [
+                avatar(people[r['uid']] ?? {}, r['name'].toString(), r: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Text(r['name'].toString(),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700))),
+                SizedBox(
+                    width: 56,
+                    child: Row(children: [_stat('${r['kills']}', 'KILL')])),
+                SizedBox(
+                    width: 56,
+                    child: Row(children: [_stat('${r['matches']}', 'MATCH')])),
+              ]),
+            ),
+        ]);
+      },
+    );
   }
 
   void _confirmDelete(BuildContext context, DocumentSnapshot m) {
