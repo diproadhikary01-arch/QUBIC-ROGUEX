@@ -30,16 +30,17 @@ Chat, plan matches on the map, and stay connected with your team.
 | 💬 **Messaging** | Private, General, and locked group chats in real time, with last message preview and unread badges |
 | 🎙️ **Media** | Photo, camera, video, and voice messages; listen to a voice message before sending it |
 | ↩️ **Chat Tools** | @mentions, swipe to reply, pins, typing status, seen pictures at each reader's last message, reactions with any emoji, forward to players and groups, edit, unsend, clickable links, and saved message drafts |
+| 🏷️ **Chat Details** | Per chat nicknames, timed mute, media, pinned message and search, also for General Chat |
 | 📅 **Squad Planning** | Match schedule with RSVP, polls, and tournament announcements |
 | ⏰ **Match Alarm** | Private group matches ring at match time with a spoken "Match time" alert |
-| 🏅 **Profiles** | Free Fire UID, squad role, badges (also beside names in chat), and active status |
+| 🏅 **Profiles** | Free Fire UID, squad role, badges (also beside names in chat), active status, and Help and About that open in place |
 | 🛡️ **Staff Control** | Owner and Admins manage maps, leaderboard, announcements, badges and player details; only the Owner changes roles and deletes accounts |
 | 🗂️ **Player Details** | A private form visible only to the player, the Owner, and Admins |
 | 🔔 **Notifications** | Push alerts with sound, even when the app is closed, plus new version alerts; mute a chat for 15 minutes, 1, 8 or 24 hours, or until turned off |
 | 🔄 **Updates** | Check, download, and install inside the app |
 | 📞 **Calls** | Voice and video calls in private, group, and General chats, with a ringing alert when the app is in the background, plus Discord voice links |
 | 🖥️ **In Call** | Turn the camera on during a voice call, share your screen, keep talking outside the app, and Mute, Deafen or Hang up from the notification bar |
-| 🏆 **Leaderboard** | Equal squad cards with no ranks, and a Tournament table |
+| 🏆 **Leaderboard** | Booyah count, match by match results, and every player shown equally with no ranks |
 
 ## 🗺️ Match Planner
 
@@ -105,6 +106,7 @@ Chat, plan matches on the map, and stay connected with your team.
 | `lib/groups.dart` | General chat, Private tab, and group chats |
 | `lib/chat_extras.dart` | Reply, pin, typing, and seen |
 | `lib/message_menu.dart` | Long press menu, emoji reactions and forward |
+| `lib/nickname.dart` | Per chat nicknames |
 | `lib/voice.dart` | Voice messages |
 | `lib/drafts.dart` | Saved unsent messages |
 | `lib/schedule.dart` | Match schedule |
