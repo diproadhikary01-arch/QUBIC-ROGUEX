@@ -1,3 +1,4 @@
+import 'main.dart' show avatar;
 import 'staff.dart' show ownerStream;
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -190,7 +191,11 @@ class Profile extends StatelessWidget {
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: SweepGradient(
-                      colors: [_gold, _blue, _gold, _blue, _gold]),
+                      colors: [
+                    Color(0xFF1E90FF),
+                    Color(0xFF6EC1FF),
+                    Color(0xFF1E90FF)
+                  ]),
                 ),
                 child: ClipOval(
                   child: photo.isEmpty
@@ -418,36 +423,40 @@ class _EditProfileState extends State<EditProfile> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Profile')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: const EdgeInsets.all(18), children: [
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: _blueFill,
+              boxShadow: [
+                BoxShadow(
+                    color: const Color(0xFF1E90FF).withOpacity(0.45),
+                    blurRadius: 22),
+              ],
+            ),
+            child: const Icon(Icons.manage_accounts,
+                size: 46, color: Colors.white),
+          ),
+        ),
+        const SizedBox(height: 24),
         TextField(
             controller: name,
-            decoration: const InputDecoration(
-                labelText: 'Full name',
-                prefixIcon: Icon(Icons.person),
-                filled: true,
-                border: _round)),
+            decoration: _deco('Full name', Icons.person)),
         const SizedBox(height: 12),
         TextField(
             controller: handle,
-            decoration: const InputDecoration(
-                labelText: 'Username (without @)',
-                prefixIcon: Icon(Icons.alternate_email),
-                filled: true,
-                border: _round)),
+            decoration: _deco('Username (without @)', Icons.alternate_email)),
         const SizedBox(height: 12),
         TextField(
             controller: ffUid,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-                labelText: 'Free Fire UID',
-                prefixIcon: Icon(Icons.sports_esports),
-                filled: true,
-                border: _round)),
+            decoration: _deco('Free Fire UID', Icons.sports_esports)),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
             value: role,
-            decoration: const InputDecoration(
-                labelText: 'Squad role', border: OutlineInputBorder()),
+            decoration: _deco('Squad role', Icons.military_tech),
             items: [
               ...roles,
               if (isAppAdmin || role == 'ADMIN') 'ADMIN',
@@ -455,8 +464,17 @@ class _EditProfileState extends State<EditProfile> {
             ].map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
             onChanged: (v) => setState(() => role = v)),
         const SizedBox(height: 20),
-        FilledButton(
-            onPressed: loaded ? save : null, child: const Text('Save')),
+        DecoratedBox(
+          decoration: BoxDecoration(
+              gradient: _blueFill, borderRadius: BorderRadius.circular(30)),
+          child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(54)),
+              onPressed: loaded ? save : null,
+              child: const Text('Save changes')),
+        ),
       ]),
     );
   }
@@ -525,11 +543,7 @@ class _MySquadState extends State<MySquad> {
                 TextField(
                     controller: c,
                     maxLength: 30,
-                    decoration: const InputDecoration(
-                        labelText: 'Squad name',
-                prefixIcon: Icon(Icons.shield),
-                filled: true,
-                border: _round)),
+                    decoration: _deco('Squad name', Icons.shield)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -610,30 +624,60 @@ class ManageAccounts extends StatelessWidget {
             return const Center(child: Text('No players'));
           }
           return ListView(
-            padding: const EdgeInsets.all(12),
-            children: users.map((d) {
-              final name = (d.data()['name'] ?? 'Player').toString();
-              return Card(
-                color: const Color(0xFF10233F),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18)),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: const Color(0xFF1E90FF),
-                    child: Text(name.isEmpty
-                        ? '?'
-                        : String.fromCharCode(name.runes.first).toUpperCase()),
+            padding: const EdgeInsets.all(14),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+                child: Text('${users.length} PLAYERS',
+                    style: const TextStyle(
+                        color: Color(0xFF1E90FF),
+                        letterSpacing: 2,
+                        fontWeight: FontWeight.w800)),
+              ),
+              ...users.map((d) {
+                final name = (d.data()['name'] ?? 'Player').toString();
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                        colors: [Color(0xFF123466), Color(0xFF0A1424)]),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                        color: const Color(0xFF1E90FF).withOpacity(0.35)),
                   ),
-                  title: Text(name),
-                  subtitle: Text((d.data()['email'] ?? '').toString()),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_forever,
-                      color: Colors.redAccent),
-                  onPressed: () => remove(context, d.id, name),
-                ),
-                ),
-              );
-            }).toList(),
+                  child: Row(children: [
+                    avatar(d.data(), name, r: 24),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700)),
+                            Text((d.data()['email'] ?? '').toString(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Colors.white54, fontSize: 12)),
+                          ]),
+                    ),
+                    IconButton.filledTonal(
+                      style: IconButton.styleFrom(
+                          backgroundColor:
+                              Colors.redAccent.withOpacity(0.15)),
+                      icon: const Icon(Icons.delete_outline,
+                          color: Colors.redAccent),
+                      onPressed: () => remove(context, d.id, name),
+                    ),
+                  ]),
+                );
+              }),
+            ],
           );
         },
       ),
@@ -641,5 +685,20 @@ class ManageAccounts extends StatelessWidget {
   }
 }
 
-const _round =
-    OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)));
+const _blueFill =
+    LinearGradient(colors: [Color(0xFF0A84FF), Color(0xFF0050E6)]);
+
+OutlineInputBorder _edge(Color c, [double w = 1]) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: BorderSide(color: c, width: w));
+
+// The same dark blue field on every form of this file
+InputDecoration _deco(String label, IconData icon) => InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: const Color(0xFF1E90FF)),
+      filled: true,
+      fillColor: const Color(0xFF0F1B33),
+      enabledBorder: _edge(const Color(0xFF1E4A80)),
+      focusedBorder: _edge(const Color(0xFF1E90FF), 1.6),
+      border: _edge(const Color(0xFF1E4A80)),
+    );
