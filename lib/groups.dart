@@ -767,7 +767,7 @@ Future<void> createGroupDialog(BuildContext context) async {
                     selected: picked.contains(u.id),
                     selectedTileColor: const Color(0xFF15427F),
                     secondary: CircleAvatar(
-                      backgroundColor: const Color(0xFF1E90FF),
+                      backgroundColor: const Color(0xFF4C8DD9),
                       child: Text(label.isEmpty
                           ? '?'
                           : String.fromCharCode(label.runes.first)
