@@ -1,3 +1,4 @@
+import 'staff.dart' show ownerStream;
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +8,6 @@ import 'package:image_picker/image_picker.dart';
 import 'update.dart';
 import 'notify.dart';
 import 'badges.dart';
-import 'leaderboard.dart' show adminStream;
 import 'reset.dart';
 
 const _blue = Color(0xFF1E90FF);
@@ -371,7 +371,7 @@ class _EditProfileState extends State<EditProfile> {
     super.initState();
     final u = _fa.currentUser!;
     name.text = u.displayName ?? '';
-    adminStream().first.then((v) {
+    ownerStream().first.then((v) {
       if (mounted) setState(() => isAppAdmin = v);
     });
     _fs.collection('users').doc(u.uid).get().then((d) {
@@ -422,19 +422,27 @@ class _EditProfileState extends State<EditProfile> {
         TextField(
             controller: name,
             decoration: const InputDecoration(
-                labelText: 'Full name', border: OutlineInputBorder())),
+                labelText: 'Full name',
+                prefixIcon: Icon(Icons.person),
+                filled: true,
+                border: _round)),
         const SizedBox(height: 12),
         TextField(
             controller: handle,
             decoration: const InputDecoration(
                 labelText: 'Username (without @)',
-                border: OutlineInputBorder())),
+                prefixIcon: Icon(Icons.alternate_email),
+                filled: true,
+                border: _round)),
         const SizedBox(height: 12),
         TextField(
             controller: ffUid,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
-                labelText: 'Free Fire UID', border: OutlineInputBorder())),
+                labelText: 'Free Fire UID',
+                prefixIcon: Icon(Icons.sports_esports),
+                filled: true,
+                border: _round)),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
             value: role,
@@ -519,7 +527,9 @@ class _MySquadState extends State<MySquad> {
                     maxLength: 30,
                     decoration: const InputDecoration(
                         labelText: 'Squad name',
-                        border: OutlineInputBorder())),
+                prefixIcon: Icon(Icons.shield),
+                filled: true,
+                border: _round)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -600,16 +610,27 @@ class ManageAccounts extends StatelessWidget {
             return const Center(child: Text('No players'));
           }
           return ListView(
+            padding: const EdgeInsets.all(12),
             children: users.map((d) {
               final name = (d.data()['name'] ?? 'Player').toString();
-              return ListTile(
-                leading: const Icon(Icons.person),
-                title: Text(name),
-                subtitle: Text((d.data()['email'] ?? '').toString()),
+              return Card(
+                color: const Color(0xFF10233F),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18)),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: const Color(0xFF1E90FF),
+                    child: Text(name.isEmpty
+                        ? '?'
+                        : String.fromCharCode(name.runes.first).toUpperCase()),
+                  ),
+                  title: Text(name),
+                  subtitle: Text((d.data()['email'] ?? '').toString()),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_forever,
                       color: Colors.redAccent),
                   onPressed: () => remove(context, d.id, name),
+                ),
                 ),
               );
             }).toList(),
@@ -619,3 +640,6 @@ class ManageAccounts extends StatelessWidget {
     );
   }
 }
+
+const _round =
+    OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(18)));
