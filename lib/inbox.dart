@@ -11,6 +11,7 @@ import 'user_profile.dart';
 import 'squad.dart';
 import 'staff.dart';
 import 'notify.dart';
+import 'nickname.dart';
 import 'chat_extras.dart';
 import 'groups.dart';
 import 'leaderboard.dart';
@@ -284,6 +285,9 @@ class _InboxState extends State<Inbox> {
             if (!s.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
+            // Read from my own profile here, so the icon changes at once
+            final muted = activeMutes(
+                s.data!.docs.where((d) => d.id == me).firstOrNull?.data());
             return InboxFeed(
               me: me,
               users: s.data!.docs.where((d) => d.id != me).toList(),
@@ -324,6 +328,7 @@ class _InboxState extends State<Inbox> {
                         uid: d.id,
                         user: d.data(),
                         unread: unread[d.id] ?? '',
+                        muted: muted.contains(_chatId(me, d.id)),
                       ),
                   ],
                 );
@@ -448,8 +453,10 @@ class _InboxCard extends StatelessWidget {
   final String uid;
   final Map<String, dynamic> user;
   final String unread;
+  final bool muted;
 
   const _InboxCard({
+    required this.muted,
     required this.me,
     required this.uid,
     required this.user,
@@ -517,14 +524,13 @@ class _InboxCard extends StatelessWidget {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(
-                  child: Text(name,
-                      overflow: TextOverflow.ellipsis,
+                  child: Nick(id, uid, name,
                       style: TextStyle(
                           fontSize: 17,
                           fontWeight:
                               fresh ? FontWeight.w700 : FontWeight.w400)),
                 ),
-                if (mutedChats.contains(id))
+                if (muted)
                   const Padding(
                     padding: EdgeInsets.only(left: 4),
                     child: Icon(Icons.notifications_off,
