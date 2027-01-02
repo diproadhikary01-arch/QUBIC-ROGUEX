@@ -346,7 +346,8 @@ export default {
         if (id === uid || !token || (ids && !ids.includes(id))) return;
         // The player muted this chat
         const key = kind === 'groups' ? `groups/${chatId}` : chatId;
-        if (list(user, 'muted').includes(key)) return;
+        const until = user.fields?.mutedUntil?.mapValue?.fields?.[key]?.timestampValue;
+        if (list(user, 'muted').includes(key) && !(until && Date.parse(until) < Date.now())) return;
         const title = mentions.includes(id)
           ? `You were mentioned in ${label}`
           : `${str(msg, 'name')} • ${label}`;
