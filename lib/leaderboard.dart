@@ -5,7 +5,7 @@ import 'notify.dart';
 import 'main.dart' show avatar;
 import 'staff.dart' show managerStream;
 
-const _blue = Color(0xFF4C8DD9);
+const _blue = Color(0xFF1E90FF);
 const _bg = Color(0xFF0A1220);
 
 const positionPoints = <int, int>{
@@ -118,21 +118,6 @@ class _LeaderboardState extends State<Leaderboard> {
                     _matchChips(all),
                     const SizedBox(height: 10),
                     _players(rows),
-                    _panel(
-                      Column(children: [
-                        const Text('TOTAL POINT',
-                            style: TextStyle(
-                                color: _soft, fontSize: 11, letterSpacing: 4)),
-                        Text('${teamKills + teamPos}',
-                            style: const TextStyle(
-                                fontSize: 44, fontWeight: FontWeight.w900)),
-                        Text('$teamKills kill  +  $teamPos position',
-                            style: const TextStyle(color: Colors.white54)),
-                      ]),
-                      glow: true,
-                    ),
-                    // Room so the Add match button does not cover the total
-                    const SizedBox(height: 90),
                   ],
                   if (single != null && isAdmin) ...[
                     const SizedBox(height: 10),
