@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 
 /// Short text of a message, used by reply and pin.
 String previewText(Map<String, dynamic> m) {
@@ -75,7 +75,7 @@ class CallNote extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(video ? Icons.videocam : Icons.call,
               size: 15,
-              color: missed ? Colors.redAccent : const Color(0xFF1E90FF)),
+              color: missed ? Colors.redAccent : const Color(0xFF4C8DD9)),
           const SizedBox(width: 6),
           Flexible(
             child: Text('${callLabel(m)}$who$time',
