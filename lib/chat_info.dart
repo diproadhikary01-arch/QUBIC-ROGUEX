@@ -1,4 +1,5 @@
 import 'notify.dart' show activeMutes;
+import 'nickname.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -139,6 +140,8 @@ class ChatInfoPage extends StatelessWidget {
                 () => _open(context, ChatMessagesPage(chatId, 'media'))),
             _row(Icons.push_pin, 'Pinned message',
                 () => _open(context, ChatMessagesPage(chatId, 'pinned'))),
+            _row(Icons.badge, 'Nicknames',
+                () => _open(context, NicknamesPage(chatId))),
             _row(Icons.search, 'Search in conversation',
                 () => _open(context, ChatMessagesPage(chatId, 'search'))),
           ],
