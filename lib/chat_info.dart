@@ -1,3 +1,4 @@
+import 'notify.dart' show activeMutes;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -72,8 +73,7 @@ class ChatInfoPage extends StatelessWidget {
             StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: mine.snapshots(),
               builder: (context, s) {
-                final muted = List.from(s.data?.data()?['muted'] ?? const [])
-                    .contains(chatId);
+                final muted = activeMutes(s.data?.data()).contains(chatId);
                 return SwitchListTile(
                   secondary: Icon(
                       muted ? Icons.notifications_off : Icons.notifications),
@@ -82,11 +82,45 @@ class ChatInfoPage extends StatelessWidget {
                       ? 'No message or call alerts'
                       : 'Notifications are on'),
                   value: muted,
-                  onChanged: (on) => mine.set({
-                    'muted': on
-                        ? FieldValue.arrayUnion([chatId])
-                        : FieldValue.arrayRemove([chatId]),
-                  }, SetOptions(merge: true)),
+                  onChanged: (on) async {
+                    // -1 means until the player turns it off
+                    var minutes = -1;
+                    if (on) {
+                      final picked = await showDialog<int>(
+                        context: context,
+                        builder: (d) => SimpleDialog(
+                          title: const Text('Mute this chat?'),
+                          children: [
+                            for (final o in const [
+                              (15, 'For 15 minutes'),
+                              (60, 'For 1 hour'),
+                              (480, 'For 8 hours'),
+                              (1440, 'For 24 hours'),
+                              (-1, 'Until I change it'),
+                            ])
+                              SimpleDialogOption(
+                                padding: const EdgeInsets.all(16),
+                                onPressed: () => Navigator.pop(d, o.$1),
+                                child: Text(o.$2),
+                              ),
+                          ],
+                        ),
+                      );
+                      if (picked == null) return;
+                      minutes = picked;
+                    }
+                    await mine.set({
+                      'muted': on
+                          ? FieldValue.arrayUnion([chatId])
+                          : FieldValue.arrayRemove([chatId]),
+                      'mutedUntil': {
+                        chatId: on && minutes > 0
+                            ? Timestamp.fromDate(DateTime.now()
+                                .add(Duration(minutes: minutes)))
+                            : FieldValue.delete(),
+                      },
+                    }, SetOptions(merge: true));
+                  },
                 );
               },
             ),
