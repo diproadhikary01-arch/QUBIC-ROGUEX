@@ -29,17 +29,17 @@ Chat, plan matches on the map, and stay connected with your team.
 | 🔐 **Secure Login** | Email and password, Continue with Google, and 6 digit email code for Forgot and Change Password |
 | 💬 **Messaging** | Private, General, and locked group chats in real time, with last message preview and unread badges |
 | 🎙️ **Media** | Photo, camera, video, and voice messages; listen to a voice message before sending it |
-| ↩️ **Chat Tools** | @mentions, swipe to reply, pins, typing status, seen pictures at each reader's last message, reactions, edit, unsend, clickable links, and saved message drafts |
+| ↩️ **Chat Tools** | @mentions, swipe to reply, pins, typing status, seen pictures at each reader's last message, reactions with any emoji, forward to players and groups, edit, unsend, clickable links, and saved message drafts |
 | 📅 **Squad Planning** | Match schedule with RSVP, polls, and tournament announcements |
 | ⏰ **Match Alarm** | Private group matches ring at match time with a spoken "Match time" alert |
 | 🏅 **Profiles** | Free Fire UID, squad role, badges (also beside names in chat), and active status |
-| 🛡️ **Staff Control** | Owner and Admin roles; the Owner can delete player accounts |
+| 🛡️ **Staff Control** | Owner and Admins manage maps, leaderboard, announcements, badges and player details; only the Owner changes roles and deletes accounts |
 | 🗂️ **Player Details** | A private form visible only to the player, the Owner, and Admins |
 | 🔔 **Notifications** | Push alerts with sound, even when the app is closed, plus new version alerts; mute a chat for 15 minutes, 1, 8 or 24 hours, or until turned off |
 | 🔄 **Updates** | Check, download, and install inside the app |
 | 📞 **Calls** | Voice and video calls in private, group, and General chats, with a ringing alert when the app is in the background, plus Discord voice links |
 | 🖥️ **In Call** | Turn the camera on during a voice call, share your screen, keep talking outside the app, and Mute, Deafen or Hang up from the notification bar |
-| 🏆 **Leaderboard** | Squad cards without ranks, and a Tournament table; only the Owner adds or edits matches |
+| 🏆 **Leaderboard** | Equal squad cards with no ranks, and a Tournament table |
 
 ## 🗺️ Match Planner
 
@@ -104,6 +104,7 @@ Chat, plan matches on the map, and stay connected with your team.
 | `lib/squad.dart` | Last active status and tournament announcements |
 | `lib/groups.dart` | General chat, Private tab, and group chats |
 | `lib/chat_extras.dart` | Reply, pin, typing, and seen |
+| `lib/message_menu.dart` | Long press menu, emoji reactions and forward |
 | `lib/voice.dart` | Voice messages |
 | `lib/drafts.dart` | Saved unsent messages |
 | `lib/schedule.dart` | Match schedule |
@@ -147,6 +148,9 @@ The build workflow also needs these GitHub repository secrets (**Settings → Se
 | Secret | Value |
 |--------|-------|
 | `FIREBASE_SERVICE_ACCOUNT` | Firebase service account JSON, used to send update notifications |
+| `KEYSTORE_PASSWORD` | Password that encrypts the signing key |
+
+**Signing key:** after the first build with `KEYSTORE_PASSWORD` set, download the `signing-key-backup` artifact and add `signing.keystore.enc` to the repository root. Keep another copy and the password safe. Without the same key, updates cannot install over the old app.
 
 The Cloudflare Worker in `server/` needs these secrets, set only in the Cloudflare dashboard:
 
