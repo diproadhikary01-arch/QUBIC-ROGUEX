@@ -649,7 +649,13 @@ class PrivateChat extends StatelessWidget {
             ),
           ],
         ),
-        actions: [CallButtons(chatId: chatId, title: name)],
+        // Lifts the buttons so they line up with the name, not the last seen
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: CallButtons(chatId: chatId, title: name),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(children: [
@@ -1606,6 +1612,12 @@ class _ChatViewState extends State<ChatView> {
                                 : (quote['text'] ?? '').toString();
                       }
 
+                      // A plain photo is shown without a coloured frame
+                      final photoOnly = m['type'] == 'image' &&
+                          m['deleted'] != true &&
+                          quote == null &&
+                          '${m['text'] ?? ''}'.isEmpty;
+
                       final Widget bubble = isCallNote(m) ? CallNote(m) : SwipeToReply(
                         key: ValueKey(docs[i].id),
                         mine: mine,
@@ -1630,16 +1642,18 @@ class _ChatViewState extends State<ChatView> {
                                         : 0),
                                 child: Container(
                               margin: const EdgeInsets.symmetric(vertical: 3),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
+                              padding: photoOnly
+                                  ? EdgeInsets.zero
+                                  : const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
                               constraints: BoxConstraints(
                                 maxWidth:
                                     MediaQuery.sizeOf(context).width * 0.75,
                               ),
                               decoration: BoxDecoration(
-                                gradient: mine
+                                gradient: mine && !photoOnly
                                     ? const LinearGradient(
                                         colors: [
                                           Color(0xFF0A84FF),
@@ -1647,7 +1661,7 @@ class _ChatViewState extends State<ChatView> {
                                         ],
                                       )
                                     : null,
-                                color: mine
+                                color: mine || photoOnly
                                     ? null
                                     : const Color(0xFF131C2E).withOpacity(0.93),
                                 border: isMentioned
