@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'notify.dart';
+import 'staff.dart' show managerStream;
 
 const _blue = Color(0xFF1E90FF);
 const _bg = Color(0xFF0A1220);
@@ -14,15 +15,8 @@ int posPts(int p) => positionPoints[p] ?? 0;
 final _fs = FirebaseFirestore.instance;
 final _lb = _fs.collection('leaderboard');
 
-Stream<bool> adminStream() {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  return _fs
-      .collection('config')
-      .doc('admin')
-      .snapshots()
-      .map((d) => d.data()?['uid'] == uid)
-      .handleError((_) => false);
-}
+// Owner and Admins both manage the squad
+Stream<bool> adminStream() => managerStream();
 
 String mentionOf(String name) => '@${name.replaceAll(' ', '_')}';
 
