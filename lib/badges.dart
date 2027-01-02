@@ -603,7 +603,7 @@ class BadgePicker extends StatelessWidget {
   final String uid;
   const BadgePicker(this.uid, {super.key});
 
-  static const _blue = Color(0xFF1E90FF);
+  static const _blue = Color(0xFF4C8DD9);
 
   Future<void> _set(BuildContext context, String key, bool give) async {
     try {
