@@ -44,6 +44,16 @@ jobs:
           path: ~/.android/debug.keystore
           key: debug-keystore-v1
 
+      # The saved copy in the repository wins over the cache, which can expire
+      - name: Restore signing key
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -f signing.keystore.enc ]; then
+            mkdir -p ~/.android
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:KS_PASS -in signing.keystore.enc -out ~/.android/debug.keystore
+          fi
+
       # Create Android project
       - name: Create Android project
         run: |
@@ -336,8 +346,9 @@ jobs:
           body: A new version of QUBIC ROGUEX is available.
           files: build/app/outputs/flutter-apk/QUBIC-ROGUEX.apk
 
-      # Tell everyone about every new release
+      # Only when asked: [notify] in the commit message, or the ticked box
       - name: Send update notification
+        if: ${{ inputs.notify || contains(github.event.head_commit.message, '[notify]') }}
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
@@ -372,3 +383,19 @@ jobs:
           print(res.status_code, res.text)
           res.raise_for_status()
           EOF
+
+      # Encrypted copy of the key, to save in the repository once
+      - name: Encrypt signing key
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_PASS" ] && [ ! -f signing.keystore.enc ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:KS_PASS -in ~/.android/debug.keystore -out signing.keystore.enc
+          fi
+
+      - name: Upload signing key backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-key-backup
+          path: signing.keystore.enc
+          if-no-files-found: ignore
