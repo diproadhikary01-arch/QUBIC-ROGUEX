@@ -134,7 +134,7 @@ void showMessageActions(
   );
 }
 
-/// Sends a copy of a message to the General chat or to one player.
+/// Sends a copy of a message to the General chat, a private group or a player.
 Future<void> forwardMessage(
     BuildContext context, Map<String, dynamic> m) async {
   final me = FirebaseAuth.instance.currentUser;
@@ -143,7 +143,12 @@ Future<void> forwardMessage(
   final messenger = ScaffoldMessenger.of(context);
   try {
     final users = await db.collection('users').get();
+    final groups = await db
+        .collection('groups')
+        .where('members', arrayContains: me.uid)
+        .get();
     if (!context.mounted) return;
+    // The picked value is the path of the chat
     final chat = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: _bar,
@@ -151,7 +156,13 @@ Future<void> forwardMessage(
         ListTile(
           leading: const Icon(Icons.forum, color: _blue),
           title: const Text('General Chat'),
-          onTap: () => Navigator.pop(sheet, 'squad_room'),
+          onTap: () => Navigator.pop(sheet, 'chats/squad_room'),
+        ),
+        for (final g in groups.docs)
+          ListTile(
+            leading: const Icon(Icons.lock, color: _blue),
+            title: Text('${g.data()['name'] ?? 'Group'}'),
+            onTap: () => Navigator.pop(sheet, 'groups/${g.id}'),
         ),
         for (final u in users.docs)
           if (u.id != me.uid)
@@ -159,7 +170,7 @@ Future<void> forwardMessage(
               leading: const Icon(Icons.person, color: _blue),
               title: Text('${u.data()['name'] ?? 'Player'}'),
               onTap: () => Navigator.pop(
-                  sheet, ([me.uid, u.id]..sort()).join('_')),
+                  sheet, 'chats/${([me.uid, u.id]..sort()).join('_')}'),
             ),
       ]),
     );
@@ -177,7 +188,7 @@ Future<void> forwardMessage(
       ..['name'] = mine.data()?['name'] ?? me.displayName ?? 'Player'
       ..['time'] = FieldValue.serverTimestamp();
     final ref =
-        await db.collection('chats').doc(chat).collection('messages').add(copy);
+        await db.doc(chat).collection('messages').add(copy);
     pushNotify(ref.path);
     messenger.showSnackBar(const SnackBar(content: Text('Forwarded')));
   } catch (e) {
