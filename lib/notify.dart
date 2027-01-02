@@ -142,8 +142,21 @@ Future<void> _show(String title, String body) {
   );
 }
 
-/// Chats that this player muted
-final mutedChats = <String>{};
+Map<String, dynamic>? _myData;
+
+/// Chats that are muted right now. A timed mute stops counting when it ends.
+Set<String> activeMutes(Map<String, dynamic>? data) {
+  final until = data?['mutedUntil'];
+  return {
+    for (final key in List<String>.from(data?['muted'] ?? const []))
+      if (until is! Map ||
+          until[key] is! Timestamp ||
+          (until[key] as Timestamp).toDate().isAfter(DateTime.now()))
+        key
+  };
+}
+
+Set<String> get mutedChats => activeMutes(_myData);
 
 void _listen(String key, Query<Map<String, dynamic>> q, String label) {
   final me = FirebaseAuth.instance.currentUser?.uid;
@@ -203,9 +216,7 @@ Future<void> startNotifications() async {
   }
 
   _subs.add(db.collection('users').doc(u.uid).snapshots().listen((d) {
-    mutedChats
-      ..clear()
-      ..addAll(List<String>.from(d.data()?['muted'] ?? const []));
+    _myData = d.data();
   }));
 
   // Squad Room
