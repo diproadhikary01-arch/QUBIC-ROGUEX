@@ -1,3 +1,6 @@
+import 'dart:io' show File, Directory;
+import 'dart:typed_data';
+import 'package:pro_image_editor/pro_image_editor.dart';
 import 'nickname.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -635,6 +638,9 @@ class PrivateChat extends StatelessWidget {
                     stream: db.collection('users').doc(otherUid).snapshots(),
                     builder: (context, s) {
                       final u2 = s.data?.data() ?? <String, dynamic>{};
+                      if (lastSeenText(u2).isEmpty) {
+                        return const SizedBox.shrink();
+                      }
                       return Text(
                         lastSeenText(u2),
                         style: TextStyle(
@@ -654,9 +660,13 @@ class PrivateChat extends StatelessWidget {
         ),
         // Lifts the buttons so they line up with the name, not the last seen
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: CallButtons(chatId: chatId, title: name),
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: db.collection('users').doc(otherUid).snapshots(),
+            builder: (context, s) => Padding(
+              padding: EdgeInsets.only(
+                  bottom: lastSeenText(s.data?.data() ?? {}).isEmpty ? 0 : 18),
+              child: CallButtons(chatId: chatId, title: name),
+            ),
           ),
         ],
       ),
@@ -1037,8 +1047,29 @@ class _ChatViewState extends State<ChatView> {
           maxWidth: 1600,
         );
 
-        path = x?.path;
-        name = x?.name;
+        if (x != null && mounted) {
+          // Draw, text, stickers, crop and colours before sending
+          final edited = await Navigator.push<Uint8List>(
+            context,
+            MaterialPageRoute(
+              builder: (editor) => ProImageEditor.file(
+                File(x.path),
+                callbacks: ProImageEditorCallbacks(
+                  onImageEditingComplete: (bytes) async =>
+                      Navigator.pop(editor, bytes),
+                ),
+              ),
+            ),
+          );
+          // Closed without pressing done: nothing is sent
+          if (edited != null) {
+            final folder = await Directory.systemTemp.createTemp('edit');
+            final file = File('${folder.path}/photo.jpg');
+            await file.writeAsBytes(edited);
+            path = file.path;
+            name = 'photo.jpg';
+          }
+        }
       } else if (kind == 'video') {
         final x = await ImagePicker().pickVideo(
           source: ImageSource.gallery,
