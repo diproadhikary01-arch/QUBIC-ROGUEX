@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'reset.dart';
 
-const blue = Color(0xFF1E90FF);
+const blue = Color(0xFF4C8DD9);
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -308,8 +308,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(40),
                     gradient: const LinearGradient(
                       colors: [
-                        Color(0xFF00A2FF),
-                        Color(0xFF0050E6),
+                        Color(0xFF4C93D2),
+                        Color(0xFF2B579A),
                       ],
                     ),
                     boxShadow: [
