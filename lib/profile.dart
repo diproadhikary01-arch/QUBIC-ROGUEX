@@ -696,7 +696,17 @@ Widget expandable(
     IconData icon, String title, String subtitle, List<String> lines) {
   return ExpansionTile(
     shape: const Border(),
-    leading: Icon(icon, color: const Color(0xFF4C8DD9)),
+    // Same box and spacing as the other rows
+    tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+    leading: Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: const Color(0xFF4C8DD9).withOpacity(0.15),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, color: const Color(0xFF4C8DD9)),
+    ),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
     subtitle: Text(subtitle,
         style: const TextStyle(color: Colors.white54, fontSize: 12)),
