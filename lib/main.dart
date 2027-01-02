@@ -39,7 +39,7 @@ import 'inbox.dart';
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
 
-const kBlue = Color(0xFF1E90FF);
+const kBlue = Color(0xFF4C8DD9);
 const kBg = Color(0xFF050A14);
 const kCard = Color(0xFF0A1220);
 const kGold = Color(0xFFFFC107);
@@ -1659,8 +1659,8 @@ class _ChatViewState extends State<ChatView> {
                                 gradient: mine && !photoOnly
                                     ? const LinearGradient(
                                         colors: [
-                                          Color(0xFF0A84FF),
-                                          Color(0xFF0050E6),
+                                          Color(0xFF3F7FC9),
+                                          Color(0xFF2B579A),
                                         ],
                                       )
                                     : null,
@@ -1925,8 +1925,8 @@ class _ChatViewState extends State<ChatView> {
                             shape: BoxShape.circle,
                             gradient: const LinearGradient(
                               colors: [
-                                Color(0xFF00A2FF),
-                                Color(0xFF0050E6),
+                                Color(0xFF4C93D2),
+                                Color(0xFF2B579A),
                               ],
                             ),
                             boxShadow: [
