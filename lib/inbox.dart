@@ -524,6 +524,12 @@ class _InboxCard extends StatelessWidget {
                           fontWeight:
                               fresh ? FontWeight.w700 : FontWeight.w400)),
                 ),
+                if (mutedChats.contains(id))
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: Icon(Icons.notifications_off,
+                        size: 16, color: Colors.white54),
+                  ),
                 const SizedBox(width: 6),
                 StaffBadge(uid: uid),
               ]),
