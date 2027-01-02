@@ -118,6 +118,21 @@ class _LeaderboardState extends State<Leaderboard> {
                     _matchChips(all),
                     const SizedBox(height: 10),
                     _players(rows),
+                    _panel(
+                      Column(children: [
+                        const Text('TOTAL POINT',
+                            style: TextStyle(
+                                color: _soft, fontSize: 11, letterSpacing: 4)),
+                        Text('${teamKills + teamPos}',
+                            style: const TextStyle(
+                                fontSize: 44, fontWeight: FontWeight.w900)),
+                        Text('$teamKills kill  +  $teamPos position',
+                            style: const TextStyle(color: Colors.white54)),
+                      ]),
+                      glow: true,
+                    ),
+                    // Room so the Add match button does not cover the total
+                    const SizedBox(height: 90),
                   ],
                   if (single != null && isAdmin) ...[
                     const SizedBox(height: 10),
@@ -247,7 +262,8 @@ class _LeaderboardState extends State<Leaderboard> {
           child: Column(children: [
             _line('Match', '${sel.length}'),
             _line('Kill', '$kills'),
-            _line('Point', '${kills + pos}'),
+            _line('Position point', '$pos'),
+            _line('Total point', '${kills + pos}'),
           ]),
         ),
       ]),
