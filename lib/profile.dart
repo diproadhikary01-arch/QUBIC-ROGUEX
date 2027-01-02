@@ -11,7 +11,7 @@ import 'notify.dart';
 import 'badges.dart';
 import 'reset.dart';
 
-const _blue = Color(0xFF4C8DD9);
+const _blue = Color(0xFF1E90FF);
 final _fa = FirebaseAuth.instance;
 final _fs = FirebaseFirestore.instance;
 
@@ -156,12 +156,6 @@ class Profile extends StatelessWidget {
               colors: [Color(0xFF0E3470), Color(0xFF0A1424)],
             ),
             border: Border.all(color: _gold.withOpacity(0.35)),
-            boxShadow: [
-              BoxShadow(
-                  color: _blue.withOpacity(0.25),
-                  blurRadius: 28,
-                  offset: const Offset(0, 10)),
-            ],
           ),
           child: Column(children: [
             Stack(alignment: Alignment.topCenter, children: [
@@ -177,9 +171,9 @@ class Profile extends StatelessWidget {
                   shape: BoxShape.circle,
                   gradient: SweepGradient(
                       colors: [
-                    Color(0xFF4C8DD9),
+                    Color(0xFF1E90FF),
                     Color(0xFF6EC1FF),
-                    Color(0xFF4C8DD9)
+                    Color(0xFF1E90FF)
                   ]),
                 ),
                 child: ClipOval(
@@ -418,11 +412,6 @@ class _EditProfileState extends State<EditProfile> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: _blueFill,
-              boxShadow: [
-                BoxShadow(
-                    color: const Color(0xFF4C8DD9).withOpacity(0.45),
-                    blurRadius: 22),
-              ],
             ),
             child: const Icon(Icons.manage_accounts,
                 size: 46, color: Colors.white),
@@ -618,7 +607,7 @@ class ManageAccounts extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
                 child: Text('${users.length} PLAYERS',
                     style: const TextStyle(
-                        color: Color(0xFF4C8DD9),
+                        color: Color(0xFF1E90FF),
                         letterSpacing: 2,
                         fontWeight: FontWeight.w800)),
               ),
@@ -632,7 +621,7 @@ class ManageAccounts extends StatelessWidget {
                         colors: [Color(0xFF123466), Color(0xFF0A1424)]),
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(
-                        color: const Color(0xFF4C8DD9).withOpacity(0.35)),
+                        color: const Color(0xFF1E90FF).withOpacity(0.35)),
                   ),
                   child: Row(children: [
                     avatar(d.data(), name, r: 24),
@@ -674,7 +663,7 @@ class ManageAccounts extends StatelessWidget {
 }
 
 const _blueFill =
-    LinearGradient(colors: [Color(0xFF3F7FC9), Color(0xFF2B579A)]);
+    LinearGradient(colors: [Color(0xFF0A84FF), Color(0xFF0050E6)]);
 
 OutlineInputBorder _edge(Color c, [double w = 1]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(18),
@@ -683,11 +672,11 @@ OutlineInputBorder _edge(Color c, [double w = 1]) => OutlineInputBorder(
 // The same dark blue field on every form of this file
 InputDecoration _deco(String label, IconData icon) => InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: const Color(0xFF4C8DD9)),
+      prefixIcon: Icon(icon, color: const Color(0xFF1E90FF)),
       filled: true,
       fillColor: const Color(0xFF0F1B33),
       enabledBorder: _edge(const Color(0xFF1E4A80)),
-      focusedBorder: _edge(const Color(0xFF4C8DD9), 1.6),
+      focusedBorder: _edge(const Color(0xFF1E90FF), 1.6),
       border: _edge(const Color(0xFF1E4A80)),
     );
 
@@ -702,10 +691,10 @@ Widget expandable(
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: const Color(0xFF4C8DD9).withOpacity(0.15),
+        color: const Color(0xFF1E90FF).withOpacity(0.15),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, color: const Color(0xFF4C8DD9)),
+      child: Icon(icon, color: const Color(0xFF1E90FF)),
     ),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
     subtitle: Text(subtitle,
