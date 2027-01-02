@@ -98,7 +98,7 @@ Future<void> setupCalls() async {
       allowWifiLock: true,
       allowAutoRestart: false,
       // Do not add stopWithTask here: the plugin then stops the call service as
-      // soon as the app leaves the screen. The manifest handles swipe-away.
+      // soon as the app leaves the screen. A swipe-away keeps the call.
     ),
   );
 }
@@ -360,7 +360,12 @@ Future<void> startCall(String chatId, String title, bool video) async {
     });
     _rung.add(channel);
 
-    if (created) _announce(chatId, isVideo);
+    if (created) {
+      _announce(chatId, isVideo);
+    } else if (chatId == 'squad_room' || chatId.startsWith('groups/')) {
+      // Tell the others once for each call, even after leaving and rejoining
+      if (_toldJoin.add(channel)) _announceJoin(chatId);
+    }
 
     final session = _CallSession(
       chatId: chatId,
@@ -428,6 +433,28 @@ Future<void> _announce(String chatId, bool video) async {
     await pushNotify(msg.path);
   } catch (e) {
     debugPrint('call message failed: $e');
+  }
+}
+
+final _toldJoin = <String>{};
+
+// A short chat message, so the others get a notification
+Future<void> _announceJoin(String chatId) async {
+  try {
+    final msg = await _chat(chatId).collection('messages').add({
+      'text': '🎧 $_myName has joined the call',
+      'type': 'text',
+      'url': '',
+      'fileName': '',
+      'uid': _me,
+      'name': _myName,
+      'time': FieldValue.serverTimestamp(),
+      'announce': false,
+      'mentions': <String>[],
+    });
+    await pushNotify(msg.path);
+  } catch (e) {
+    debugPrint('join message failed: $e');
   }
 }
 
