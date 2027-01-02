@@ -98,7 +98,7 @@ class NicknamesPage extends StatelessWidget {
           return ListView(children: [
             for (final u in s.data!)
               ListTile(
-                leading: const Icon(Icons.person, color: Color(0xFF1E90FF)),
+                leading: const Icon(Icons.person, color: Color(0xFF4C8DD9)),
                 title: Nick(chatId, u.id, '${u.data()['name'] ?? 'Player'}'),
                 subtitle: Text('${u.data()['name'] ?? 'Player'}'),
                 trailing: const Icon(Icons.edit, size: 18),
