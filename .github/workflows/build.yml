@@ -93,7 +93,31 @@ jobs:
 
           # A running call shows a notification and keeps the microphone on in the background
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.FOREGROUND_SERVICE"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"\/>\n    <application/' "$M"
-          sed -i 's/<\/application>/    <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService" android:foregroundServiceType="microphone|camera" android:stopWithTask="true" android:exported="false"\/>\n    <\/application>/' "$M"
+          sed -i 's/<\/application>/    <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService" android:foregroundServiceType="microphone|camera" android:stopWithTask="false" android:exported="false"\/>\n    <\/application>/' "$M"
+
+      # Keeps Dart and the call running after the app is swiped from recents
+      - name: Keep the call alive
+        run: |
+          F=$(find android/app/src/main -name MainActivity.kt)
+          PKG=$(grep '^package ' "$F")
+          cat > "$F" <<EOF
+          $PKG
+
+          import android.content.Context
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.embedding.engine.FlutterEngineCache
+
+          class MainActivity : FlutterActivity() {
+              override fun provideFlutterEngine(context: Context): FlutterEngine {
+                  val cache = FlutterEngineCache.getInstance()
+                  return cache.get("main")
+                      ?: FlutterEngine(context.applicationContext).also { cache.put("main", it) }
+              }
+
+              override fun shouldDestroyEngineWithHost() = false
+          }
+          EOF
 
       # Match alarms ring at the set time, also when the app is closed
       - name: Set up alarms
