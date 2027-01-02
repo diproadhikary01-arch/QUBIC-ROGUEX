@@ -9,7 +9,7 @@ import 'groups.dart' show MembersPage, groupAvatar;
 import 'user_profile.dart';
 
 const _bg = Color(0xFF060A14);
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 
 /// Details of a private chat or a group: calls, mute, media, search, pin.
 class ChatInfoPage extends StatelessWidget {
