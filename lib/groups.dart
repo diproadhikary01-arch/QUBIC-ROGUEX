@@ -91,6 +91,24 @@ class GeneralChat extends StatelessWidget {
                   Border(bottom: BorderSide(color: kBlue.withOpacity(0.25))),
             ),
             child: Row(children: [
+              // Tapping the logo or name opens the chat details
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ChatInfoPage(
+                        chatId: 'squad_room',
+                        title: 'General Chat',
+                        photo: CircleAvatar(
+                            radius: 56,
+                            backgroundColor: Colors.black,
+                            backgroundImage: AssetImage('assets/icon.png')),
+                      ),
+                    ),
+                  ),
+                  child: Row(children: [
               Container(
                 width: 34,
                 height: 34,
@@ -103,7 +121,7 @@ class GeneralChat extends StatelessWidget {
                 ),
                 child: ClipOval(child: Image.asset('assets/icon.png')),
               ),
-              const Expanded(
+              const Flexible(
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -113,6 +131,9 @@ class GeneralChat extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w800)),
                     ]),
+              ),
+                  ]),
+                ),
               ),
               const CallButtons(
                   chatId: 'squad_room', title: 'General Chat', menu: true),
