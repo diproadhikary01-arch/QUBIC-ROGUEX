@@ -26,7 +26,7 @@ final navigatorKey = GlobalKey<NavigatorState>();
 const _tokenUrl =
     'https://roguex-push.diproadhikary01.workers.dev/agora/token';
 
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 const _bg = Color(0xFF050A14);
 const _card = Color(0xFF0A1220);
 
