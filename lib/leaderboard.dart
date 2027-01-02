@@ -4,9 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'notify.dart';
 
 const _blue = Color(0xFF1E90FF);
-const _gold = Color(0xFFFFC107);
-const _orange = Color(0xFFFF7A1A);
-const _purple = Color(0xFF9B6CFF);
 const _bg = Color(0xFF0A1220);
 
 const positionPoints = <int, int>{
@@ -94,7 +91,10 @@ class _LeaderboardState extends State<Leaderboard> {
                 }
               }
               final rows = table.values.toList()
-                ..sort((a, b) => (b['kills'] as int).compareTo(a['kills'] as int));
+                ..sort((a, b) => a['name']
+                    .toString()
+                    .toLowerCase()
+                    .compareTo(b['name'].toString().toLowerCase()));
 
               final single = selected != 'all' && sel.isNotEmpty ? sel.first : null;
 
@@ -103,10 +103,9 @@ class _LeaderboardState extends State<Leaderboard> {
                 children: [
                   _modeSwitch(),
                   const SizedBox(height: 14),
-                  if (!equal) ...[_podium(rows), const SizedBox(height: 16)],
                   _standingsHeader(all),
                   const SizedBox(height: 8),
-                  _tableHead(single != null),
+                  if (equal) _tableHead(single != null),
                   if (rows.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(28),
@@ -115,14 +114,9 @@ class _LeaderboardState extends State<Leaderboard> {
                               style: TextStyle(color: Colors.white54))),
                     ),
                   if (equal)
-                    for (final r in [...rows]..sort((a, b) => a['name']
-                        .toString()
-                        .toLowerCase()
-                        .compareTo(b['name'].toString().toLowerCase())))
-                      _equalRow(r, single)
+                    for (final r in rows) _equalRow(r, single)
                   else
-                    for (int i = 0; i < rows.length; i++)
-                      _row(i, rows[i], single),
+                    _squadGrid(rows),
                   const SizedBox(height: 10),
                   _totalBar(teamKills, teamPos),
                   if (single != null && isAdmin) ...[
@@ -160,7 +154,7 @@ class _LeaderboardState extends State<Leaderboard> {
     return SegmentedButton<bool>(
       showSelectedIcon: false,
       segments: const [
-        ButtonSegment(value: false, label: Text('Ranking')),
+        ButtonSegment(value: false, label: Text('Squad')),
         ButtonSegment(value: true, label: Text('Tournament')),
       ],
       selected: {equal},
@@ -198,102 +192,38 @@ class _LeaderboardState extends State<Leaderboard> {
     );
   }
 
-  // Most kills in the table, for the bar under each row
-  int _top = 0;
-
-  // The leader gets a wide champion card, 2nd and 3rd share the line below
-  Widget _podium(List<Map<String, dynamic>> rows) {
-    _top = rows.isEmpty ? 0 : rows.first['kills'] as int;
-    if (rows.isEmpty) return const SizedBox.shrink();
-    return Column(children: [
-      _champion(rows.first),
-      if (rows.length > 1) ...[
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: _card(const Color(0xFFC9D6E8), 2, rows[1])),
-          const SizedBox(width: 10),
-          Expanded(
-            child: rows.length > 2
-                ? _card(_orange, 3, rows[2])
-                : const SizedBox.shrink(),
+  // Squad view: same card for everyone, in name order, with no rank
+  Widget _squadGrid(List<Map<String, dynamic>> rows) {
+    return LayoutBuilder(
+      builder: (context, box) => Wrap(spacing: 10, runSpacing: 10, children: [
+        for (final r in rows)
+          SizedBox(
+            width: (box.maxWidth - 10) / 2,
+            child: Material(
+              color: const Color(0xFF10233F),
+              shape: BeveledRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: _blue.withOpacity(0.7)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(children: [
+                  Text(r['name'].toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text('${r['kills']}',
+                      style: const TextStyle(
+                          color: _blue,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w900)),
+                  Text('kill  •  ${r['matches']} match',
+                      style: const TextStyle(
+                          color: Colors.white54, fontSize: 12)),
+                ]),
+              ),
+            ),
           ),
-        ]),
-      ],
-    ]);
-  }
-
-  Widget _champion(Map<String, dynamic> r) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF5A4104), Color(0xFF1A1608), Color(0xFF0A1424)],
-        ),
-        border: Border.all(color: _gold, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-              color: _gold.withOpacity(0.3),
-              blurRadius: 26,
-              offset: const Offset(0, 8)),
-        ],
-      ),
-      child: Row(children: [
-        const Icon(Icons.emoji_events, color: _gold, size: 58),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('CHAMPION',
-                    style: TextStyle(
-                        color: _gold,
-                        fontSize: 11,
-                        letterSpacing: 4,
-                        fontWeight: FontWeight.bold)),
-                Text(r['name'].toString(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.w900)),
-                Text('${r['matches']} match',
-                    style: const TextStyle(color: Colors.white54)),
-              ]),
-        ),
-        Column(children: [
-          Text('${r['kills']}',
-              style: const TextStyle(
-                  color: _gold, fontSize: 38, fontWeight: FontWeight.w900)),
-          const Text('KILLS',
-              style: TextStyle(fontSize: 10, letterSpacing: 2)),
-        ]),
-      ]),
-    );
-  }
-
-  Widget _card(Color c, int rank, Map<String, dynamic> r) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color.alphaBlend(c.withOpacity(0.26), _bg), _bg]),
-        border: Border.all(color: c.withOpacity(0.7)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('#$rank',
-            style: TextStyle(
-                color: c, fontSize: 22, fontWeight: FontWeight.w900)),
-        Text(r['name'].toString(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text('${r['kills']} kill • ${r['matches']} match',
-            style: const TextStyle(color: Colors.white54, fontSize: 12)),
       ]),
     );
   }
@@ -321,7 +251,7 @@ class _LeaderboardState extends State<Leaderboard> {
         const Icon(Icons.leaderboard, color: _blue),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(equal ? 'Tournament' : 'Overall Standings',
+          child: Text(equal ? 'Tournament' : 'Our Squad',
               style:
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         ),
@@ -349,10 +279,6 @@ class _LeaderboardState extends State<Leaderboard> {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(children: [
-        if (!equal)
-          const SizedBox(
-              width: 34,
-              child: Text('#', style: TextStyle(color: Colors.white70))),
         const Expanded(
             child: Text('Player', style: TextStyle(color: Colors.white70))),
         const SizedBox(
@@ -365,61 +291,6 @@ class _LeaderboardState extends State<Leaderboard> {
             child: Text(single ? 'Position' : 'Matches',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70))),
-      ]),
-    );
-  }
-
-  Widget _row(int i, Map<String, dynamic> r,
-      QueryDocumentSnapshot<Map<String, dynamic>>? single) {
-    final c = [_gold, Colors.blueGrey.shade200, _orange, _purple];
-    final color = i < 4 ? c[i] : Colors.white24;
-    final pos = single == null ? '${r['matches']}' : '#${single.data()['position'] ?? '-'}';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [
-          Color.alphaBlend(color.withOpacity(0.18), _bg),
-          _bg,
-        ]),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-            color: color.withOpacity(0.55), width: i == 0 ? 1.6 : 1),
-        boxShadow: i == 0 ? [BoxShadow(color: _gold.withOpacity(0.3), blurRadius: 10)] : null,
-      ),
-      child: Row(children: [
-        SizedBox(
-            width: 34,
-            child: Text('${i + 1}',
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w900, color: color))),
-        Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-              Text(r['name'].toString(),
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(
-                value: _top == 0 ? 0 : (r['kills'] as int) / _top,
-                minHeight: 4,
-                borderRadius: BorderRadius.circular(4),
-                backgroundColor: Colors.white10,
-                color: i < 4 ? color : _blue,
-              ),
-            ])),
-        SizedBox(
-            width: 50,
-            child: Text('${r['kills']}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-        SizedBox(
-            width: 70,
-            child: Text(pos,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontWeight: FontWeight.w900, fontSize: 18, color: color))),
       ]),
     );
   }
