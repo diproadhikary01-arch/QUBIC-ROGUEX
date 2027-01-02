@@ -2,10 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'notify.dart';
+import 'main.dart' show avatar;
 import 'staff.dart' show managerStream;
 
 const _blue = Color(0xFF1E90FF);
 const _bg = Color(0xFF0A1220);
+const _gold = Color(0xFFE8C36A);
+const _goldEdge = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFF6DE9B), Color(0xFF6B5322), Color(0xFFC9A24B)]);
 
 const positionPoints = <int, int>{
   1: 12, 2: 9, 3: 8, 4: 7, 5: 6, 6: 5, 7: 4, 8: 3, 9: 2, 10: 1,
@@ -30,6 +36,9 @@ class _LeaderboardState extends State<Leaderboard> {
   String selected = 'all';
   // Tournament view: every player looks the same, with no rank
   bool equal = false;
+  // Loaded once, for the pictures on the squad cards
+  late final Future<QuerySnapshot<Map<String, dynamic>>> _people =
+      _fs.collection('users').get();
 
   late final Stream<bool> _admin = adminStream();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _matches =
@@ -45,7 +54,8 @@ class _LeaderboardState extends State<Leaderboard> {
           backgroundColor: Colors.transparent,
           floatingActionButton: isAdmin
               ? FloatingActionButton.extended(
-                  backgroundColor: _blue,
+                  backgroundColor: _gold,
+                  foregroundColor: const Color(0xFF1A1204),
                   icon: const Icon(Icons.add),
                   label: const Text('Add match'),
                   onPressed: () => matchDialog(context),
@@ -79,7 +89,12 @@ class _LeaderboardState extends State<Leaderboard> {
                   final k = (pm['kills'] ?? 0) as int;
                   teamKills += k;
                   final row = table.putIfAbsent(key,
-                      () => {'name': pm['name'], 'kills': 0, 'matches': 0});
+                      () => {
+                            'uid': pm['uid'],
+                            'name': pm['name'],
+                            'kills': 0,
+                            'matches': 0
+                          });
                   row['kills'] = (row['kills'] as int) + k;
                   row['matches'] = (row['matches'] as int) + 1;
                 }
@@ -147,6 +162,12 @@ class _LeaderboardState extends State<Leaderboard> {
   Widget _modeSwitch() {
     return SegmentedButton<bool>(
       showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        selectedBackgroundColor: _gold,
+        selectedForegroundColor: const Color(0xFF1A1204),
+        foregroundColor: Colors.white70,
+        side: BorderSide(color: _gold.withOpacity(0.5)),
+      ),
       segments: const [
         ButtonSegment(value: false, label: Text('Squad')),
         ButtonSegment(value: true, label: Text('Tournament')),
@@ -188,38 +209,91 @@ class _LeaderboardState extends State<Leaderboard> {
 
   // Squad view: same card for everyone, in name order, with no rank
   Widget _squadGrid(List<Map<String, dynamic>> rows) {
-    return LayoutBuilder(
-      builder: (context, box) => Wrap(spacing: 10, runSpacing: 10, children: [
-        for (final r in rows)
-          SizedBox(
-            width: (box.maxWidth - 10) / 2,
-            child: Material(
-              color: const Color(0xFF10233F),
-              shape: BeveledRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: BorderSide(color: _blue.withOpacity(0.7)),
+    return FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      future: _people,
+      builder: (context, s) {
+        final people = {
+          for (final d in s.data?.docs ?? []) d.id: d.data(),
+        };
+        return LayoutBuilder(
+          builder: (context, box) =>
+              Wrap(spacing: 12, runSpacing: 12, children: [
+            for (final r in rows)
+              SizedBox(
+                width: (box.maxWidth - 12) / 2,
+                child: _playerCard(r, people[r['uid']] ?? {}),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(children: [
-                  Text(r['name'].toString(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('${r['kills']}',
-                      style: const TextStyle(
-                          color: _blue,
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900)),
-                  Text('kill  •  ${r['matches']} match',
-                      style: const TextStyle(
-                          color: Colors.white54, fontSize: 12)),
-                ]),
-              ),
-            ),
-          ),
-      ]),
+          ]),
+        );
+      },
     );
+  }
+
+  // A thin gold edge around a dark panel
+  Widget _premium(Widget child) {
+    return Container(
+      padding: const EdgeInsets.all(1.2),
+      decoration: BoxDecoration(
+        gradient: _goldEdge,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+              color: _gold.withOpacity(0.12),
+              blurRadius: 18,
+              offset: const Offset(0, 8)),
+        ],
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(23),
+          gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF17233B), Color(0xFF080D18)]),
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _playerCard(Map<String, dynamic> r, Map<String, dynamic> user) {
+    final name = r['name'].toString();
+    return _premium(Column(children: [
+      Container(
+        decoration:
+            const BoxDecoration(shape: BoxShape.circle, gradient: _goldEdge),
+        padding: const EdgeInsets.all(1.5),
+        child: CircleAvatar(
+          radius: 30,
+          backgroundColor: _bg,
+          child: avatar(user, name, r: 26),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Text(name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: _stat('${r['kills']}', 'KILLS')),
+        Container(width: 1, height: 28, color: _gold.withOpacity(0.25)),
+        Expanded(child: _stat('${r['matches']}', 'MATCH')),
+      ]),
+    ]));
+  }
+
+  Widget _stat(String value, String label) {
+    return Column(children: [
+      Text(value,
+          style: const TextStyle(
+              color: _gold, fontSize: 22, fontWeight: FontWeight.w900)),
+      Text(label,
+          style: const TextStyle(
+              color: Colors.white38, fontSize: 9, letterSpacing: 2)),
+    ]);
   }
 
   Widget _standingsHeader(List<QueryDocumentSnapshot<Map<String, dynamic>>> all) {
@@ -242,7 +316,7 @@ class _LeaderboardState extends State<Leaderboard> {
         border: Border.all(color: const Color(0xFFFFC94A).withOpacity(0.35)),
       ),
       child: Row(children: [
-        const Icon(Icons.leaderboard, color: _blue),
+        const Icon(Icons.shield, color: _gold),
         const SizedBox(width: 10),
         Expanded(
           child: Text(equal ? 'Tournament' : 'Our Squad',
@@ -290,20 +364,16 @@ class _LeaderboardState extends State<Leaderboard> {
   }
 
   Widget _totalBar(int kills, int pos) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF112C57), Color(0xFF0A1424)]),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFFC94A).withOpacity(0.5)),
-        boxShadow: [BoxShadow(color: _blue.withOpacity(0.35), blurRadius: 12)],
-      ),
-      child: Text(
-        'Total point = $kills kill + $pos position = ${kills + pos}',
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-      ),
-    );
+    return _premium(Column(children: [
+      const Text('TOTAL POINT',
+          style:
+              TextStyle(color: Colors.white54, fontSize: 11, letterSpacing: 4)),
+      Text('${kills + pos}',
+          style: const TextStyle(
+              color: _gold, fontSize: 44, fontWeight: FontWeight.w900)),
+      Text('$kills kill  +  $pos position',
+          style: const TextStyle(color: Colors.white70)),
+    ]));
   }
 
   void _confirmDelete(BuildContext context, DocumentSnapshot m) {
