@@ -728,13 +728,30 @@ Future<void> createGroupDialog(BuildContext context) async {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Group name')),
+                decoration: InputDecoration(
+                    labelText: 'Group name',
+                    prefixIcon: const Icon(Icons.group),
+                    filled: true,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18)))),
             const SizedBox(height: 10),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
                 children: others.map((u) {
+                  final label = (u.data()['name'] ?? '?').toString();
                   return CheckboxListTile(
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                    selected: picked.contains(u.id),
+                    selectedTileColor: const Color(0xFF15427F),
+                    secondary: CircleAvatar(
+                      backgroundColor: const Color(0xFF1E90FF),
+                      child: Text(label.isEmpty
+                          ? '?'
+                          : String.fromCharCode(label.runes.first)
+                              .toUpperCase()),
+                    ),
                     value: picked.contains(u.id),
                     title: Text((u.data()['name'] ?? '?').toString()),
                     onChanged: (v) => setS(() {
