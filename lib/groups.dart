@@ -191,12 +191,6 @@ class PrivateTab extends StatelessWidget {
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF112C57), Color(0xFF0A1424)]),
             borderRadius: BorderRadius.circular(26),
             border: Border.all(color: const Color(0xFFFFC94A).withOpacity(0.28)),
-            boxShadow: [
-              BoxShadow(
-                  color: kBlue.withOpacity(0.18),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8)),
-            ],
           ),
           child: Column(children: [
             Container(
@@ -767,7 +761,7 @@ Future<void> createGroupDialog(BuildContext context) async {
                     selected: picked.contains(u.id),
                     selectedTileColor: const Color(0xFF15427F),
                     secondary: CircleAvatar(
-                      backgroundColor: const Color(0xFF4C8DD9),
+                      backgroundColor: const Color(0xFF1E90FF),
                       child: Text(label.isEmpty
                           ? '?'
                           : String.fromCharCode(label.runes.first)
