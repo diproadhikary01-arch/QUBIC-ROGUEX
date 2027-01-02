@@ -2,10 +2,51 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'notify.dart' show pushNotify;
 
 const _bar = Color(0xFF0F1A2E);
 const _blue = Color(0xFF1E90FF);
+
+/// Every emoji, with categories, recents and search, for reacting.
+void _allEmojis(BuildContext context, void Function(String emoji) onReact) {
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: _bar,
+    isScrollControlled: true,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        // Stays above the keyboard while searching
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+        child: EmojiPicker(
+          onEmojiSelected: (_, e) {
+            Navigator.pop(sheet);
+            onReact(e.emoji);
+          },
+          config: Config(
+            height: MediaQuery.sizeOf(sheet).height * 0.45,
+            // Hides emojis that this phone cannot draw
+            checkPlatformCompatibility: true,
+            emojiViewConfig: const EmojiViewConfig(
+                columns: 8, emojiSizeMax: 30, backgroundColor: _bar),
+            categoryViewConfig: const CategoryViewConfig(
+                backgroundColor: _bar,
+                indicatorColor: _blue,
+                iconColorSelected: _blue),
+            bottomActionBarConfig: const BottomActionBarConfig(
+                backgroundColor: _bar,
+                buttonColor: _bar,
+                showBackspaceButton: false),
+            searchViewConfig: const SearchViewConfig(backgroundColor: _bar),
+            skinToneConfig:
+                const SkinToneConfig(dialogBackgroundColor: _bar),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 /// Long press menu: reactions in a floating pill, actions in a bottom bar.
 void showMessageActions(
@@ -21,9 +62,6 @@ void showMessageActions(
   VoidCallback? onEdit,
 }) {
   const quick = ['❤️', '😆', '😮', '😢', '😡', '👍'];
-  const extra = ['😂', '🔥', '🎉', '🙏', '👏', '💯', '😎', '🤣', '😍', '💀',
-      '🤝', '👀', '🥲', '😴', '🏆', '🎯', '🫶', '😤'];
-  var all = false;
 
   showModalBottomSheet(
     context: context,
@@ -103,11 +141,9 @@ void showMessageActions(
                 children: [
                   for (final e in quick) face(e),
                   IconButton(
-                    onPressed: () => setSheet(() => all = !all),
-                    icon: Icon(all ? Icons.remove : Icons.add),
+                    onPressed: () => run(() => _allEmojis(context, onReact)),
+                    icon: const Icon(Icons.add),
                   ),
-                  if (all)
-                    for (final e in extra) face(e),
                 ],
               ),
             ),
