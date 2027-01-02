@@ -22,6 +22,7 @@ dependencies:
   timezone: ^0.9.4
   shared_preferences: ^2.3.0
   record: ^7.2.0
+  emoji_picker_flutter: ^4.4.0
   audioplayers: ^6.8.1
   open_filex: ^4.7.0
   agora_rtc_engine: ^6.6.4
