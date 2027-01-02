@@ -378,6 +378,7 @@ Future<void> startCall(String chatId, String title, bool video) async {
     );
     _active.value = session;
     session.start();
+    session.watchPeer();
     _openScreen();
   } catch (e) {
     _say('Could not start the call: $e');
@@ -796,7 +797,26 @@ class _CallSession extends ChangeNotifier {
   Map<int, ({String uid, String name})> people = {};
 
   StreamSubscription<dynamic>? sub;
+  StreamSubscription<dynamic>? peer;
   Timer? heartbeat;
+
+  // One to one: when the other side hangs up, this side ends too
+  void watchPeer() {
+    if (!_isDirect(chatId)) return;
+    var joined = false;
+    peer = _callDoc(chatId).snapshots().listen((s) {
+      final data = s.data();
+      final members = data?['members'];
+      final other = data?['channel'] == channel &&
+          members is Map &&
+          members.keys.any((k) => k != me);
+      if (other) {
+        joined = true;
+      } else if (joined && !s.metadata.isFromCache) {
+        end();
+      }
+    }, onError: (_) {});
+  }
   Timer? noAnswer;
   Timer? lost; // waiting for a dropped connection to come back
   AppLifecycleListener? life;
@@ -1190,6 +1210,7 @@ class _CallSession extends ChangeNotifier {
     lost?.cancel();
     life?.dispose();
     sub?.cancel();
+    peer?.cancel();
     if (_active.value == this) _active.value = null;
     ringback.stop();
     // Nobody ever joined the call that I started
