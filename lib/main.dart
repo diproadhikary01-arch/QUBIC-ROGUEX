@@ -1,3 +1,4 @@
+import 'nickname.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -623,10 +624,12 @@ class PrivateChat extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  Nick(
+                    chatId,
+                    otherUid,
                     name,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                     stream: db.collection('users').doc(otherUid).snapshots(),
@@ -1698,7 +1701,9 @@ class _ChatViewState extends State<ChatView> {
                                             size: 18,
                                             gap: 4,
                                           ),
-                                          Text(
+                                          Nick(
+                                            widget.chatId,
+                                            (m['uid'] ?? '').toString(),
                                             (m['name'] ?? '').toString(),
                                             style: TextStyle(
                                               fontSize: widget.compact ? 10 : 11,
