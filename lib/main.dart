@@ -42,7 +42,7 @@ import 'inbox.dart';
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
 
-const kBlue = Color(0xFF4C8DD9);
+const kBlue = Color(0xFF1E90FF);
 const kBg = Color(0xFF050A14);
 const kCard = Color(0xFF0A1220);
 const kGold = Color(0xFFFFC107);
@@ -379,12 +379,6 @@ class Inbox extends StatelessWidget {
               image: image == null
                   ? null
                   : DecorationImage(image: image, fit: BoxFit.cover),
-              boxShadow: [
-                BoxShadow(
-                  color: kBlue.withOpacity(0.45),
-                  blurRadius: 10,
-                ),
-              ],
             ),
             child: image == null
                 ? const Icon(Icons.person, color: kBlue)
@@ -482,12 +476,6 @@ class Inbox extends StatelessWidget {
                           ),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(color: kBlue, width: 1.3),
-                          boxShadow: [
-                            BoxShadow(
-                              color: kBlue.withOpacity(0.3),
-                              blurRadius: 12,
-                            ),
-                          ],
                         ),
                         child: Row(
                           children: [
@@ -1690,8 +1678,8 @@ class _ChatViewState extends State<ChatView> {
                                 gradient: mine && !photoOnly
                                     ? const LinearGradient(
                                         colors: [
-                                          Color(0xFF3F7FC9),
-                                          Color(0xFF2B579A),
+                                          Color(0xFF0A84FF),
+                                          Color(0xFF0050E6),
                                         ],
                                       )
                                     : null,
@@ -1956,16 +1944,10 @@ class _ChatViewState extends State<ChatView> {
                             shape: BoxShape.circle,
                             gradient: const LinearGradient(
                               colors: [
-                                Color(0xFF4C93D2),
-                                Color(0xFF2B579A),
+                                Color(0xFF00A2FF),
+                                Color(0xFF0050E6),
                               ],
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: kBlue.withOpacity(0.5),
-                                blurRadius: 12,
-                              ),
-                            ],
                           ),
                           child: sending
                               ? const Padding(
