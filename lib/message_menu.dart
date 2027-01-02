@@ -6,7 +6,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'notify.dart' show pushNotify;
 
 const _bar = Color(0xFF0F1A2E);
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 
 /// Every emoji, with categories, recents and search, for reacting.
 void _allEmojis(BuildContext context, void Function(String emoji) onReact) {
