@@ -152,12 +152,6 @@ class _LoginScreenState extends State<LoginScreen> {
         color: const Color(0xFF0A1220),
         borderRadius: BorderRadius.circular(40),
         border: Border.all(color: blue.withOpacity(0.7)),
-        boxShadow: [
-          BoxShadow(
-            color: blue.withOpacity(0.25),
-            blurRadius: 12,
-          ),
-        ],
       ),
       child: TextField(
         controller: c,
@@ -312,12 +306,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         Color(0xFF0050E6),
                       ],
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: blue.withOpacity(0.6),
-                        blurRadius: 18,
-                      ),
-                    ],
                   ),
                   child: busy
                       ? const SizedBox(
