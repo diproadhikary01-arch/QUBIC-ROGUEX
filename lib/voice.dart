@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:record/record.dart';
 
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 const _maxSeconds = 30 * 60; // 30 minutes
 
 String _clock(int seconds) =>
