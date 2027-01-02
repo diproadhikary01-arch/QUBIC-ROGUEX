@@ -10,7 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 // Web links, not api.github.com, so the 60 per hour API limit does not apply
 const _repo = 'https://github.com/diproadhikary01-arch/QUBIC-ROGUEX';
 
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 const _wait = Duration(seconds: 15);
 
 // releases/latest redirects to releases/tag/build-N
