@@ -109,21 +109,20 @@ class StaffBadge extends StatelessWidget {
         final st = m[uid];
         if (st == null) return const SizedBox.shrink();
         final owner = st == 'owner';
-        final c = owner ? const Color(0xFFFFC107) : const Color(0xFF1E90FF);
+        final c = owner ? const Color(0xFFD9B872) : const Color(0xFF8FB8E8);
         return Container(
-          padding: EdgeInsets.symmetric(horizontal: size * 0.6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
           decoration: BoxDecoration(
-            color: c.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: c, width: 1),
+            color: c.withOpacity(0.14),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            owner ? 'OWNER' : 'ADMIN',
+            owner ? 'Owner' : 'Admin',
             style: TextStyle(
               color: c,
-              fontSize: size,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.5,
+              fontSize: size * 0.85,
+              height: 1.4,
+              fontWeight: FontWeight.w700,
             ),
           ),
         );
