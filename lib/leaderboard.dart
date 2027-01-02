@@ -5,7 +5,7 @@ import 'notify.dart';
 import 'main.dart' show avatar;
 import 'staff.dart' show managerStream;
 
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 const _bg = Color(0xFF0A1220);
 
 const positionPoints = <int, int>{
@@ -165,9 +165,10 @@ class _LeaderboardState extends State<Leaderboard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF112C57), Color(0xFF0A1424)]),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _blue.withOpacity(0.35)),
+        color: const Color(0xFF121A2B),
+        borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(18), bottomRight: Radius.circular(18)),
+        border: Border.all(color: _soft.withOpacity(0.22)),
       ),
       child: Row(children: [
         const Icon(Icons.emoji_events, color: _blue),
@@ -192,57 +193,78 @@ class _LeaderboardState extends State<Leaderboard> {
     );
   }
 
-  BoxDecoration _panel([bool glow = false]) => BoxDecoration(
-        gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF123466), Color(0xFF0A1424)]),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _blue.withOpacity(glow ? 1 : 0.35)),
-        boxShadow: glow
-            ? [BoxShadow(color: _blue.withOpacity(0.45), blurRadius: 18)]
-            : null,
-      );
+  static const _soft = Color(0xFF8FB8E8);
 
-  // Position 1 is a Booyah
+  // A flat panel with two cut corners, like a game HUD
+  Widget _panel(Widget child, {bool glow = false, double cut = 18}) {
+    return Material(
+      color: const Color(0xFF121A2B),
+      shape: BeveledRectangleBorder(
+        borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(cut), bottomRight: Radius.circular(cut)),
+        side: BorderSide(
+            color: _soft.withOpacity(glow ? 0.9 : 0.22),
+            width: glow ? 1.6 : 1),
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    );
+  }
+
+  // Position 1 is a Booyah. The ring shows how many matches were won.
   Widget _booyah(List<QueryDocumentSnapshot<Map<String, dynamic>>> sel,
       bool single, int kills, int pos) {
     final wins = sel.where((m) => m.data()['position'] == 1).length;
     final won = wins > 0;
-    final title = !single
-        ? '$wins BOOYAH'
-        : won
-            ? 'BOOYAH!'
-            : 'No Booyah  •  #${sel.first.data()['position'] ?? '-'}';
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: _panel(won),
-      child: Column(children: [
-        Text(title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: won || !single ? 34 : 22,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2,
-                color: won ? Colors.white : Colors.white70)),
-        const SizedBox(height: 12),
-        Row(children: [
-          _stat('${sel.length}', 'MATCH'),
-          _stat('$kills', 'KILL'),
-          _stat('${kills + pos}', 'POINT'),
-        ]),
+    final center = single
+        ? (won ? '#1' : '#${sel.first.data()['position'] ?? '-'}')
+        : '$wins';
+    return _panel(
+      Row(children: [
+        SizedBox(
+          width: 118,
+          height: 118,
+          child: Stack(alignment: Alignment.center, children: [
+            SizedBox.expand(
+              child: CircularProgressIndicator(
+                value: wins / sel.length,
+                strokeWidth: 7,
+                color: _soft,
+                backgroundColor: Colors.white10,
+              ),
+            ),
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(center,
+                  style: const TextStyle(
+                      fontSize: 32, fontWeight: FontWeight.w900)),
+              const Text('BOOYAH',
+                  style: TextStyle(
+                      color: _soft, fontSize: 10, letterSpacing: 3)),
+            ]),
+          ]),
+        ),
+        const SizedBox(width: 22),
+        Expanded(
+          child: Column(children: [
+            _line('Match', '${sel.length}'),
+            _line('Kill', '$kills'),
+            _line('Point', '${kills + pos}'),
+          ]),
+        ),
       ]),
+      glow: won,
+      cut: 30,
     );
   }
 
-  Widget _stat(String value, String label) => Expanded(
-        child: Column(children: [
+  Widget _line(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Text(label, style: const TextStyle(color: Colors.white54)),
+          const Expanded(
+              child: Divider(indent: 10, endIndent: 10, color: Colors.white12)),
           Text(value,
-              style: const TextStyle(
-                  color: _blue, fontSize: 24, fontWeight: FontWeight.w900)),
-          Text(label,
-              style: const TextStyle(
-                  color: Colors.white54, fontSize: 10, letterSpacing: 2)),
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         ]),
       );
 
@@ -256,7 +278,8 @@ class _LeaderboardState extends State<Leaderboard> {
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
               showCheckmark: false,
-              selectedColor: _blue,
+              selectedColor: const Color(0xFF244A7A),
+              backgroundColor: const Color(0xFF121A2B),
               selected: selected == all[i].id,
               label: Text(all[i].data()['position'] == 1
                   ? 'M${i + 1}  BOOYAH'
@@ -279,24 +302,31 @@ class _LeaderboardState extends State<Leaderboard> {
         };
         return Column(children: [
           for (final r in rows)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: _panel(),
-              child: Row(children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _panel(Row(children: [
                 avatar(people[r['uid']] ?? {}, r['name'].toString(), r: 22),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: Text(r['name'].toString(),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700))),
-                SizedBox(
-                    width: 56,
-                    child: Row(children: [_stat('${r['kills']}', 'KILL')])),
-                SizedBox(
-                    width: 56,
-                    child: Row(children: [_stat('${r['matches']}', 'MATCH')])),
-              ]),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(r['name'].toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                        Text('${r['matches']} match played',
+                            style: const TextStyle(
+                                color: Colors.white38, fontSize: 12)),
+                      ]),
+                ),
+                const Icon(Icons.gps_fixed, size: 16, color: _soft),
+                const SizedBox(width: 6),
+                Text('${r['kills']}',
+                    style: const TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.w900)),
+              ])),
             ),
         ]);
       },
