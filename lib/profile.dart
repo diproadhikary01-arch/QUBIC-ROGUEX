@@ -11,7 +11,7 @@ import 'notify.dart';
 import 'badges.dart';
 import 'reset.dart';
 
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 final _fa = FirebaseAuth.instance;
 final _fs = FirebaseFirestore.instance;
 
@@ -129,21 +129,6 @@ class Profile extends StatelessWidget {
     );
   }
 
-  void info(BuildContext context, String title, String text) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(text),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('OK'))
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final u = _fa.currentUser!;
@@ -192,9 +177,9 @@ class Profile extends StatelessWidget {
                   shape: BoxShape.circle,
                   gradient: SweepGradient(
                       colors: [
-                    Color(0xFF1E90FF),
+                    Color(0xFF4C8DD9),
                     Color(0xFF6EC1FF),
-                    Color(0xFF1E90FF)
+                    Color(0xFF4C8DD9)
                   ]),
                 ),
                 child: ClipOval(
@@ -309,20 +294,23 @@ class Profile extends StatelessWidget {
                 }, color: Colors.redAccent),
             ]),
             group('SUPPORT', [
-              tile(Icons.headset_mic, 'Help & Support',
-                  'Get help whenever you need', () {
-                info(context, 'Help & Support',
-                    'Contact your squad admin for any help.');
-              }),
+              expandable(Icons.headset_mic, 'Help & Support',
+                  'Get help whenever you need', const [
+                'Message the Owner or an Admin from your Inbox.',
+                'Forgot your password? Use "Forgot Password" on the login screen.',
+                'No notifications? Allow them in phone settings and set battery use to No restrictions.',
+                'App problem? Use "Check for Updates" first.',
+              ]),
               tile(Icons.system_update, 'Check for Updates',
                   'Make sure you have the latest version', () {
                 checkForUpdate(context, manual: true);
               }),
-              tile(Icons.info_outline, 'About QUBIC ROGUEX',
-                  'Know more about our team', () {
-                info(context, 'About QUBIC ROGUEX',
-                    'A gaming messenger built for our Free Fire squad. Together We Rise.');
-              }),
+              expandable(Icons.info_outline, 'About QUBIC ROGUEX',
+                  'Know more about our team', const [
+                'A gaming messenger built for our Free Fire squad.',
+                'Chat, call, plan matches on the map and keep track of every Booyah.',
+                'Together We Rise.',
+              ]),
             ]),
             const SizedBox(height: 18),
             OutlinedButton.icon(
@@ -432,7 +420,7 @@ class _EditProfileState extends State<EditProfile> {
               gradient: _blueFill,
               boxShadow: [
                 BoxShadow(
-                    color: const Color(0xFF1E90FF).withOpacity(0.45),
+                    color: const Color(0xFF4C8DD9).withOpacity(0.45),
                     blurRadius: 22),
               ],
             ),
@@ -630,7 +618,7 @@ class ManageAccounts extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
                 child: Text('${users.length} PLAYERS',
                     style: const TextStyle(
-                        color: Color(0xFF1E90FF),
+                        color: Color(0xFF4C8DD9),
                         letterSpacing: 2,
                         fontWeight: FontWeight.w800)),
               ),
@@ -644,7 +632,7 @@ class ManageAccounts extends StatelessWidget {
                         colors: [Color(0xFF123466), Color(0xFF0A1424)]),
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(
-                        color: const Color(0xFF1E90FF).withOpacity(0.35)),
+                        color: const Color(0xFF4C8DD9).withOpacity(0.35)),
                   ),
                   child: Row(children: [
                     avatar(d.data(), name, r: 24),
@@ -686,7 +674,7 @@ class ManageAccounts extends StatelessWidget {
 }
 
 const _blueFill =
-    LinearGradient(colors: [Color(0xFF0A84FF), Color(0xFF0050E6)]);
+    LinearGradient(colors: [Color(0xFF3F7FC9), Color(0xFF2B579A)]);
 
 OutlineInputBorder _edge(Color c, [double w = 1]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(18),
@@ -695,10 +683,32 @@ OutlineInputBorder _edge(Color c, [double w = 1]) => OutlineInputBorder(
 // The same dark blue field on every form of this file
 InputDecoration _deco(String label, IconData icon) => InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: const Color(0xFF1E90FF)),
+      prefixIcon: Icon(icon, color: const Color(0xFF4C8DD9)),
       filled: true,
       fillColor: const Color(0xFF0F1B33),
       enabledBorder: _edge(const Color(0xFF1E4A80)),
-      focusedBorder: _edge(const Color(0xFF1E90FF), 1.6),
+      focusedBorder: _edge(const Color(0xFF4C8DD9), 1.6),
       border: _edge(const Color(0xFF1E4A80)),
     );
+
+// A row that opens in place and shows its text under the title
+Widget expandable(
+    IconData icon, String title, String subtitle, List<String> lines) {
+  return ExpansionTile(
+    shape: const Border(),
+    leading: Icon(icon, color: const Color(0xFF4C8DD9)),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+    subtitle: Text(subtitle,
+        style: const TextStyle(color: Colors.white54, fontSize: 12)),
+    childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final l in lines)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('•  $l',
+              style: const TextStyle(color: Colors.white70, height: 1.4)),
+        ),
+    ],
+  );
+}
