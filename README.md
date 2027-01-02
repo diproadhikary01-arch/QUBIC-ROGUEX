@@ -35,11 +35,11 @@ Chat, plan matches on the map, and stay connected with your team.
 | 🏅 **Profiles** | Free Fire UID, squad role, badges (also beside names in chat), and active status |
 | 🛡️ **Staff Control** | Owner and Admin roles; the Owner can delete player accounts |
 | 🗂️ **Player Details** | A private form visible only to the player, the Owner, and Admins |
-| 🔔 **Notifications** | Push alerts with sound, even when the app is closed, plus new version alerts |
+| 🔔 **Notifications** | Push alerts with sound, even when the app is closed, plus new version alerts; mute a chat for 15 minutes, 1, 8 or 24 hours, or until turned off |
 | 🔄 **Updates** | Check, download, and install inside the app |
 | 📞 **Calls** | Voice and video calls in private, group, and General chats, with a ringing alert when the app is in the background, plus Discord voice links |
 | 🖥️ **In Call** | Turn the camera on during a voice call, share your screen, keep talking outside the app, and Mute, Deafen or Hang up from the notification bar |
-| 🏆 **Leaderboard** | Squad leaderboard |
+| 🏆 **Leaderboard** | Squad cards without ranks, and a Tournament table; only the Owner adds or edits matches |
 
 ## 🗺️ Match Planner
 
@@ -111,7 +111,8 @@ Chat, plan matches on the map, and stay connected with your team.
 | `lib/poll.dart` | Polls |
 | `lib/planner.dart` | Match planner: map, drawing tools, and elements |
 | `lib/element_images.dart` | Built-in pictures for the planner's characters and items |
-| `lib/leaderboard.dart` | Leaderboard and admin check |
+| `lib/leaderboard.dart` | Leaderboard and owner check |
+| `lib/chat_info.dart` | Chat details, mute, media and search |
 | `lib/call.dart` | Voice and video calls |
 | `lib/chat_bg.dart` | Animated chat background |
 | `lib/notify.dart` | Push notifications |
