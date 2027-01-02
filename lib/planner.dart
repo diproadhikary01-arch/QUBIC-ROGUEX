@@ -8,7 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'element_images.dart';
 import 'leaderboard.dart' show adminStream;
 
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 const _bg = Color(0xFF050A14);
 const _card = Color(0xFF0A1220);
 
@@ -207,7 +207,13 @@ class _PlannerBodyState extends State<_PlannerBody> {
         content: TextField(
             controller: name,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'e.g. Nexterra')),
+            decoration: InputDecoration(
+                hintText: 'Enter map name',
+                prefixIcon: const Icon(Icons.map),
+                filled: true,
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(d, false),
