@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'notify.dart';
 
-const _blue = Color(0xFF1E90FF);
+const _blue = Color(0xFF4C8DD9);
 Timer? _presence;
 
 void startPresence() {
