@@ -149,7 +149,7 @@ class UnreadCount extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       constraints: const BoxConstraints(minWidth: 24),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E90FF),
+        color: const Color(0xFF4C8DD9),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
