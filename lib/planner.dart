@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -384,7 +385,7 @@ class _PlannerBodyState extends State<_PlannerBody> {
     try {
       final b64 = kElementImages[e.asset];
       if (b64 == null) throw Exception('no image');
-      final img = await decodeImageFromList(base64Decode(b64));
+      final img = await _cutOut(e.asset!);
       addSticker(e.kind, e.label, e.color, img: img);
     } catch (_) {
       addSticker(e.kind, e.label, e.color);
@@ -406,8 +407,9 @@ class _PlannerBodyState extends State<_PlannerBody> {
             : Border.all(color: e.color, width: 2.5),
       ),
       child: kElementImages.containsKey(e.asset)
-          ? Image.memory(base64Decode(kElementImages[e.asset]!),
-              fit: BoxFit.cover, gaplessPlayback: true)
+          ? FutureBuilder<ui.Image>(
+              future: _cutOut(e.asset!),
+              builder: (_, s) => RawImage(image: s.data, fit: BoxFit.cover))
           : Text(t,
               style: TextStyle(
                   color: e.color,
@@ -1444,3 +1446,37 @@ class _Painter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _Painter old) => true;
 }
+
+final _cut = <String, Future<ui.Image>>{};
+
+// Removes the flat dark square behind a built-in picture, starting at the edges
+Future<ui.Image> _cutOut(String key) => _cut.putIfAbsent(key, () async {
+      final codec =
+          await ui.instantiateImageCodec(base64Decode(kElementImages[key]!));
+      final image = (await codec.getNextFrame()).image;
+      final w = image.width, h = image.height;
+      final px = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!
+          .buffer
+          .asUint8List();
+      final todo = <int>[
+        for (int x = 0; x < w; x++) ...[x, (h - 1) * w + x],
+        for (int y = 0; y < h; y++) ...[y * w, y * w + w - 1],
+      ];
+      while (todo.isNotEmpty) {
+        final p = todo.removeLast();
+        final i = p * 4;
+        if (px[i + 3] == 0 ||
+            (px[i] - 26).abs() > 11 ||
+            (px[i + 1] - 29).abs() > 11 ||
+            (px[i + 2] - 36).abs() > 11) continue;
+        px.fillRange(i, i + 4, 0);
+        if (p % w > 0) todo.add(p - 1);
+        if (p % w < w - 1) todo.add(p + 1);
+        if (p >= w) todo.add(p - w);
+        if (p < w * (h - 1)) todo.add(p + w);
+      }
+      final done = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+          px, w, h, ui.PixelFormat.rgba8888, done.complete);
+      return done.future;
+    });
