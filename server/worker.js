@@ -326,7 +326,14 @@ export default {
         if (!ids.includes(uid)) return new Response('not allowed', { status: 403 });
       }
 
-      const users = (await get('users?pageSize=300')).documents ?? [];
+      // The list comes in pages of 300, so read until there is no next page
+      const users = [];
+      let page = '';
+      do {
+        const res = await get(`users?pageSize=300${page}`);
+        users.push(...(res.documents ?? []));
+        page = res.nextPageToken ? `&pageToken=${encodeURIComponent(res.nextPageToken)}` : '';
+      } while (page);
       const type = str(msg, 'type');
       const body = (str(msg, 'text') ||
         (type === 'image' ? 'Sent a photo' : type === 'video' ? 'Sent a video'
