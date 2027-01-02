@@ -59,9 +59,9 @@ class _BackgroundPainter extends CustomPainter {
 
     // Glows stay away from the top, so no line shows under the header
     _glow(canvas, Offset(s.width, s.height * 0.45), s.width * 0.9,
-        const Color(0xFF1E90FF).withOpacity(0.14));
+        const Color(0xFF4C8DD9).withOpacity(0.14));
     _glow(canvas, Offset(0, s.height * 0.78), s.width * 0.95,
-        const Color(0xFF0050E6).withOpacity(0.13));
+        const Color(0xFF2B579A).withOpacity(0.13));
 
     // Faint hex grid that fades out towards the bottom
     const r = 30.0;
