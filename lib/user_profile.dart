@@ -20,7 +20,6 @@ class UserProfile extends StatelessWidget {
         color: const Color(0xFF070D18),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: kBlue, width: 1.2),
-        boxShadow: [BoxShadow(color: kBlue.withOpacity(0.3), blurRadius: 12)],
       ),
       child: Row(children: [
         Icon(icon, color: kBlue, size: 28),
@@ -137,9 +136,6 @@ class UserProfile extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: Colors.black,
                         border: Border.all(color: kBlue, width: 4),
-                        boxShadow: [
-                          BoxShadow(color: kBlue.withOpacity(0.6), blurRadius: 24)
-                        ],
                       ),
                       child: ClipOval(
                         child: img == null
